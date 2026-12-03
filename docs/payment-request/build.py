@@ -931,8 +931,9 @@ def page_approve():
     return rev + reference(Raw('<p><br /></p>')) + permission() + flow + list_tbl + detail_tbl + data_logic_approve()
 
 
-for name, fn in [('tao-de-nghi-thanh-toan', page_create), ('duyet-thanh-toan', page_approve)]:
-    path = os.path.join(HERE, f'{name}.storage.xhtml')
-    with open(path, 'w', encoding='utf-8') as f:
-        f.write(fn())
-    print(path, os.path.getsize(path))
+if __name__ == '__main__':
+    for name, fn in [('tao-de-nghi-thanh-toan', page_create), ('duyet-thanh-toan', page_approve)]:
+        path = os.path.join(HERE, f'{name}.storage.xhtml')
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(fn())
+        print(path, os.path.getsize(path))
