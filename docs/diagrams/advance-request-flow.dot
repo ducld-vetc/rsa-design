@@ -1,0 +1,84 @@
+// Luồng Yêu cầu tạm ứng — 4 bước
+// Render: dot -Tpng -Gdpi=150 advance-request-flow.dot -o advance-request-flow.png
+digraph AdvanceRequestFlow {
+  graph [rankdir=TB, fontname="Arial", fontsize=13, nodesep=0.35, ranksep=0.32, newrank=true,
+         label="Luồng Yêu cầu tạm ứng", labelloc=t, fontsize=18, pad=0.3];
+  node  [fontname="Arial", fontsize=11, shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="#9CA3AF", margin="0.15,0.07"];
+  edge  [fontname="Arial", fontsize=10, color="#6B7280", arrowsize=0.7];
+
+  start [group=main, label="Bắt đầu", shape=circle, fillcolor="#374151", fontcolor="#FFFFFF", width=0.55, fixedsize=true, fontsize=9];
+  end_ok [group=main, label="Kết thúc", shape=doublecircle, fillcolor="#374151", fontcolor="#FFFFFF", width=0.5, fixedsize=true, fontsize=8];
+
+  subgraph cluster_1 {
+    label="";
+    h1 [label="Bước 1\nOSA / ADMIN\nCMS Admin\nChi tiết đơn cứu hộ", shape=plaintext, style="", fontsize=13, fontcolor="#166534", fontname="Arial Bold"];
+    {rank=same; h1; s1_open;}
+    h1 -> s1_open [style=invis, weight=0];
+    style="rounded,filled"; fillcolor="#ECFDF3"; color="#16A34A"; fontcolor="#166534"; fontsize=13;
+    s1_open   [label="Mở Chi tiết đơn → Tab Thông tin phí\n→ Mục Tạm ứng"];
+    s1_btn    [label="Ấn \"Yêu cầu\"\n→ Form hiển thị ngay bên dưới"];
+    s1_input  [label="Nhập: Người tạm ứng, Tên chủ tài khoản,\nSố tiền, Ghi chú, QR, CCCD 2 mặt"];
+    s1_valid  [label="Hợp lệ?", shape=diamond, style=filled, fillcolor="#FEF9C3", color="#CA8A04", margin="0.05,0.05"];
+    s1_err    [label="Hiển thị lỗi dưới trường\nGiữ nguyên form\n→ Sửa lại, ấn \"Tạo mới\"", fillcolor="#FEE2E2", color="#DC2626"];
+    s1_create [group=main, label="Tạo yêu cầu\nTrạng thái PENDING (Chờ xử lý)", fillcolor="#FEF3C7", color="#D97706"];
+    s1_notify [group=main, label="Gửi thông báo cho\nNgười tạm ứng"];
+    s1_cancel [label="Hủy khi còn PENDING\n→ CANCELLED (Đã hủy)", fillcolor="#F3F4F6", color="#9CA3AF", fontcolor="#4B5563"];
+  }
+
+  subgraph cluster_2 {
+    label="";
+    h2 [label="Bước 2\nADMIN (Người tạm ứng)\nApp VETC Cứu hộ", shape=plaintext, style="", fontsize=13, fontcolor="#1E40AF", fontname="Arial Bold"];
+    {rank=same; h2; s2_recv;}
+    h2 -> s2_recv [style=invis, weight=0];
+    style="rounded,filled"; fillcolor="#EFF6FF"; color="#2563EB"; fontcolor="#1E40AF"; fontsize=13;
+    s2_recv   [label="Nhận thông báo \"Có yêu cầu ứng tiền mới\"\n→ Xem chi tiết yêu cầu"];
+    s2_dec    [label="Xử lý?", shape=diamond, style=filled, fillcolor="#FEF9C3", color="#CA8A04", margin="0.05,0.05"];
+    s2_pay    [label="Chuyển khoản cho người nhận\n→ Ấn \"Hoàn thành\", upload ủy nhiệm chi"];
+    s2_ok     [label="CONFIRMED (Đã tạm ứng)\nSố thực chi = Số yêu cầu", fillcolor="#DCFCE7", color="#16A34A"];
+    s2_rej    [label="Ấn \"Từ chối\" → Chọn lý do\n→ REJECTED (Từ chối)", fillcolor="#FEE2E2", color="#DC2626"];
+  }
+
+  subgraph cluster_3 {
+    label="";
+    h3 [label="Bước 3\nNhân viên đối soát\nCMS Admin\nĐề nghị thanh toán", shape=plaintext, style="", fontsize=13, fontcolor="#9A3412", fontname="Arial Bold"];
+    {rank=same; h3; s3_check;}
+    h3 -> s3_check [style=invis, weight=0];
+    style="rounded,filled"; fillcolor="#FFF7ED"; color="#EA580C"; fontcolor="#9A3412"; fontsize=13;
+    s3_check  [label="Còn yêu cầu\nPENDING?", shape=diamond, style=filled, fillcolor="#FEF9C3", color="#CA8A04", margin="0.05,0.05"];
+    s3_block  [label="Chặn tạo ĐNTT\n\"Còn yêu cầu tạm ứng đang chờ xử lý\"", fillcolor="#FEE2E2", color="#DC2626"];
+    s3_create [group=main, label="Tạo Đề nghị thanh toán\nAuto fill khoản CONFIRMED vào mục Người tạm ứng"];
+    s3_send   [label="Gửi ĐNTT\n→ Khóa mục Tạm ứng trên đơn"];
+  }
+
+  subgraph cluster_4 {
+    label="";
+    h4 [label="Bước 4\nKế toán\nCMS Admin\nDuyệt đề nghị thanh toán", shape=plaintext, style="", fontsize=13, fontcolor="#5B21B6", fontname="Arial Bold"];
+    {rank=same; h4; s4_approve;}
+    h4 -> s4_approve [style=invis, weight=0];
+    style="rounded,filled"; fillcolor="#F5F3FF"; color="#7C3AED"; fontcolor="#5B21B6"; fontsize=13;
+    s4_approve [group=main, label="Duyệt Đề nghị thanh toán"];
+    s4_refund  [label="Hoàn ứng cho Người tạm ứng\n→ Số dư người tạm ứng tăng lại", fillcolor="#DCFCE7", color="#16A34A"];
+  }
+
+  edge [weight=1];
+  start -> s1_open -> s1_btn -> s1_input -> s1_valid -> s1_create -> s1_notify -> s2_recv -> s2_dec -> s2_pay -> s2_ok -> s3_check -> s3_create -> s3_send -> s4_approve -> s4_refund -> end_ok [style=invis, weight=50];
+  start -> s1_open -> s1_btn -> s1_input -> s1_valid;
+  s1_valid -> s1_err    [label=" Không"];
+  s1_valid -> s1_create [label=" Có"];
+  s1_create -> s1_notify;
+  s1_create -> s1_cancel [style=dashed, label=" Tùy chọn"];
+
+  s1_notify -> s2_recv [color="#2563EB", penwidth=1.4];
+  s2_recv -> s2_dec;
+  s2_dec -> s2_pay [label=" Hoàn thành"];
+  s2_dec -> s2_rej [label=" Từ chối"];
+  s2_pay -> s2_ok;
+
+  s2_ok -> s3_check [color="#EA580C", penwidth=1.4];
+  s3_check -> s3_block  [label=" Có"];
+  s3_check -> s3_create [label=" Không"];
+  s3_create -> s3_send;
+
+  s3_send -> s4_approve [color="#7C3AED", penwidth=1.4];
+  s4_approve -> s4_refund -> end_ok;
+}

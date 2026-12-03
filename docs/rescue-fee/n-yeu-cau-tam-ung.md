@@ -8,6 +8,9 @@
 | 2026-12-03 | v.4 | Hung Ngo Quang (HO.RSA) | Giới hạn phạm vi: Chỉ mô tả bước tạo Yêu cầu tạm ứng trên CMS Admin<br>Cấu hình người tạm ứng chuyển sang app_param (không có giao diện)<br>Bổ sung cách tính Số dư người tạm ứng | Hung Ngo Quang (HO.RSA) |
 | 2026-12-03 | v.5 | Hung Ngo Quang (HO.RSA) | Giá trị Trạng thái viết hoa (PENDING, CONFIRMED, REJECTED, CANCELLED)<br>Dùng font mặc định cho text thường, font code chỉ cho câu lệnh SQL<br>Business Flow: Thay bảng bằng placeholder để đính kèm sơ đồ luồng | Hung Ngo Quang (HO.RSA) |
 | 2026-12-03 | v.6 | Hung Ngo Quang (HO.RSA) | Bỏ hạn mức của đơn: Không giới hạn số tiền tạm ứng<br>Đổi order_id → rescue_order_v2_id<br>Bổ sung logic lưu trữ file QR chuyển khoản, CCCD 2 mặt | Hung Ngo Quang (HO.RSA) |
+| 2026-12-03 | v.7 | Hung Ngo Quang (HO.RSA) | Đổi tên cột: cccd_front_file_id → id_card_front_file_id, cccd_back_file_id → id_card_back_file_id | Hung Ngo Quang (HO.RSA) |
+| 2026-12-03 | v.8 | Hung Ngo Quang (HO.RSA) | Bổ sung sơ đồ Business Flow (4 bước) | Hung Ngo Quang (HO.RSA) |
+| 2026-12-03 | v.9 | Hung Ngo Quang (HO.RSA) | Cách tính số dư: Bổ sung query cho Số tiền cấu hình, Số tiền tạm ứng chưa được thanh toán, Số dư và ví dụ kiểm tra<br>Lưu trữ file đính kèm: Rút gọn | Hung Ngo Quang (HO.RSA) |
 
 # Reference
 
@@ -31,7 +34,7 @@ Các bước xử lý tiếp theo (Người tạm ứng xử lý trên app VETC 
 
 # Business Flow
 
-**[Đính kèm sơ đồ luồng]**
+!image:advance-request-flow.png
 
 # Trạng thái yêu cầu tạm ứng
 
@@ -56,9 +59,9 @@ Các bước xử lý tiếp theo (Người tạm ứng xử lý trên app VETC 
 | Tên chủ tài khoản | String | Textbox | Yes | N/A | Cho phép nhập | Tên chủ tài khoản nhận tiền<br>Trim khoảng trắng khi lưu |
 | Số tiền | Number | Textbox (số) | Yes | N/A | Cho phép nhập | Chỉ nhận chữ số, tự format dấu phẩy, căn phải<br>Không giới hạn số tiền tối đa |
 | Ghi chú | String | Textbox | No | N/A | Cho phép nhập | Nội dung/lý do tạm ứng<br>Hiển thị cho Người tạm ứng trên app |
-| QR chuyển khoản | Image (S3) | Upload ảnh | No | N/A | Cho phép upload | Chỉ nhận file ảnh<br>Sau khi tải:<br>- Hiển thị thumbnail, ấn để xem ảnh lớn<br>- Nút đổi thành "Đổi ảnh"<br>Lưu vào qr_file_id (xem mục Lưu trữ file đính kèm) |
-| CCCD mặt trước | Image (S3) | Upload ảnh | No | N/A | Cho phép upload | Như QR chuyển khoản<br>Lưu vào cccd_front_file_id |
-| CCCD mặt sau | Image (S3) | Upload ảnh | No | N/A | Cho phép upload | Như QR chuyển khoản<br>Lưu vào cccd_back_file_id |
+| QR chuyển khoản | Image (S3) | Upload ảnh | No | N/A | Cho phép upload | Chỉ nhận file ảnh<br>Sau khi tải:<br>- Hiển thị thumbnail, ấn để xem ảnh lớn<br>- Nút đổi thành "Đổi ảnh"<br>Lưu vào qr_file_id |
+| CCCD mặt trước | Image (S3) | Upload ảnh | No | N/A | Cho phép upload | Như QR chuyển khoản<br>Lưu vào id_card_front_file_id |
+| CCCD mặt sau | Image (S3) | Upload ảnh | No | N/A | Cho phép upload | Như QR chuyển khoản<br>Lưu vào id_card_back_file_id |
 | Nút Tạo mới | N/A | Button | N/A | N/A | Hiển thị | Ấn → Validate:<br>- Không hợp lệ → Hiển thị lỗi dưới từng trường, giữ nguyên form<br>- Hợp lệ → Tạo yêu cầu **Chờ xử lý**<br>Sau khi tạo:<br>- Gửi thông báo cho Người tạm ứng<br>- Reset và đóng form<br>- Mở bảng Danh sách |
 | !! Bảng Danh sách tạm ứng (không hiển thị yêu cầu Đã hủy) |
 | Người tạm ứng | String | Text | N/A | Hiển thị | N/A | Họ tên người tạm ứng |
@@ -100,60 +103,95 @@ Ví dụ:
 
 **Số dư** = Số tiền cấu hình − Số tiền tạm ứng chưa được thanh toán
 
-**Số tiền cấu hình** = app_param.value của người tạm ứng (nhóm RESCUE_ADVANCE_USER)
+Trong đó:
 
-**Số tiền tạm ứng chưa được thanh toán** = Σ actual_amount của các yêu cầu thỏa mãn:
+- :advancer_code = app_param.code của người tạm ứng đang tính
+- Đã thanh toán = order_payment_request.status = 3 (PAYMENT_COMPLETED)
+- Đề nghị thanh toán gắn với đơn qua order_payment_request.rescue_order_v2_id
 
-- Người tạm ứng = Người đang tính
-- Trạng thái **Đã tạm ứng**
-- Chưa được hoàn ứng (Đề nghị thanh toán chứa khoản tạm ứng chưa được thanh toán)
+**1. Số tiền cấu hình**
+
+Lấy app_param.value của người tạm ứng (chỉ lấy dòng đang hoạt động):
+
+```sql
+select cast(ap.value as numeric) as configured_amount
+from app_param ap
+where ap.app_group = 'RESCUE_ADVANCE_USER'
+  and ap.code = :advancer_code
+  and ap.status = '1';
+```
+
+**2. Số tiền tạm ứng chưa được thanh toán**
+
+Tổng actual_amount của các yêu cầu thỏa mãn:
+
+- Người tạm ứng = :advancer_code
+- Trạng thái CONFIRMED (Đã tạm ứng)
+- Đơn chưa có Đề nghị thanh toán ở trạng thái Đã thanh toán (gồm cả: chưa tạo ĐNTT, ĐNTT đang chờ duyệt/chờ thanh toán, ĐNTT bị từ chối)
+
+```sql
+select coalesce(sum(r.actual_amount), 0) as unpaid_amount
+from rescue_advance_request r
+where r.advancer_code = :advancer_code
+  and r.status = 'CONFIRMED'
+  and not exists (
+    select 1
+    from order_payment_request opr
+    where opr.rescue_order_v2_id = r.rescue_order_v2_id
+      and opr.status = 3
+  );
+```
+
+**3. Số dư**
+
+Query gộp, trả về Số dư của toàn bộ người tạm ứng đang hoạt động (dùng cho dropdown Người tạm ứng):
+
+```sql
+select ap.code as advancer_code,
+       cast(ap.value as numeric) as configured_amount,
+       coalesce(u.unpaid_amount, 0) as unpaid_amount,
+       cast(ap.value as numeric) - coalesce(u.unpaid_amount, 0) as balance
+from app_param ap
+left join (
+  select r.advancer_code, sum(r.actual_amount) as unpaid_amount
+  from rescue_advance_request r
+  where r.status = 'CONFIRMED'
+    and not exists (
+      select 1
+      from order_payment_request opr
+      where opr.rescue_order_v2_id = r.rescue_order_v2_id
+        and opr.status = 3
+    )
+  group by r.advancer_code
+) u on u.advancer_code = ap.code
+where ap.app_group = 'RESCUE_ADVANCE_USER'
+  and ap.status = '1'
+order by ap.code;
+```
+
+**Ví dụ kiểm tra**
+
+| Dữ liệu | Giá trị |
+| --- | --- |
+| Số tiền cấu hình (app_param.value) của annv | 2,500,000 |
+| Yêu cầu A · CONFIRMED · 400,000 · Đơn chưa tạo ĐNTT | Tính vào chưa thanh toán |
+| Yêu cầu B · CONFIRMED · 300,000 · ĐNTT status = 2 (Chờ thanh toán) | Tính vào chưa thanh toán |
+| Yêu cầu C · CONFIRMED · 200,000 · ĐNTT status = 3 (Đã thanh toán) | Không tính |
+| Yêu cầu D · PENDING · 500,000 | Không tính (chưa chi tiền) |
+| Yêu cầu E · REJECTED / CANCELLED | Không tính |
+| **Số tiền tạm ứng chưa được thanh toán** | 400,000 + 300,000 = 700,000 |
+| **Số dư** | 2,500,000 − 700,000 = **1,800,000** |
 
 Hiển thị và cập nhật:
 
 - Số dư hiển thị trong dropdown Người tạm ứng: "{Họ tên} · Số dư {Số dư}"
 - Số dư chỉ để tham khảo: Không chặn khi Số tiền yêu cầu > Số dư của người tạm ứng
-- Khi Đề nghị thanh toán được thanh toán → Khoản tạm ứng không còn tính vào → Số dư tăng lại
+- Số dư có thể âm khi tổng tạm ứng chưa thanh toán vượt Số tiền cấu hình → Hiển thị đúng giá trị âm
+- ĐNTT chuyển sang Đã thanh toán (status = 3) → Khoản tạm ứng của đơn không còn tính vào → Số dư tăng lại
 
 # Lưu trữ file đính kèm
 
-Ảnh QR chuyển khoản và CCCD 2 mặt lưu theo từng yêu cầu tạm ứng, không lưu vào rescue_order_file.
-
-- Lý do: 1 đơn có thể có nhiều yêu cầu tạm ứng, mỗi yêu cầu có bộ ảnh riêng
-- Cách làm giống Đề nghị thanh toán: Lưu file_id trực tiếp trên bản ghi sở hữu file
-
-| Trường trên form | Cột lưu | Bắt buộc | Mô tả |
-| --- | --- | --- | --- |
-| QR chuyển khoản | rescue_advance_request.qr_file_id | No | Ảnh QR tài khoản nhận tiền |
-| CCCD mặt trước | rescue_advance_request.cccd_front_file_id | No | Ảnh CCCD mặt trước của người nhận |
-| CCCD mặt sau | rescue_advance_request.cccd_back_file_id | No | Ảnh CCCD mặt sau của người nhận |
-| Ủy nhiệm chi | rescue_advance_request.proof_file_id | No | Người tạm ứng upload khi xử lý trên app (tài liệu riêng)<br>Khi tạo yêu cầu: Để trống |
-
-Upload ảnh (khi chọn ảnh trên form):
-
-- FE gọi API upload file dùng chung → Lưu ảnh lên S3
-- BE INSERT bảng file → Trả về file_id
-- FE giữ file_id theo từng ô ảnh, hiển thị thumbnail
-
-Đổi ảnh trước khi Tạo mới:
-
-- Upload ảnh mới → Nhận file_id mới, thay file_id cũ của ô đó
-- Chỉ file_id cuối cùng được lưu vào yêu cầu
-- File cũ không gắn với yêu cầu nào
-
-Tạo mới:
-
-- Gửi kèm qr_file_id, cccd_front_file_id, cccd_back_file_id (ô nào không có ảnh → null)
-- BE kiểm tra file_id tồn tại trong bảng file trước khi lưu
-- INSERT rescue_advance_request với các file_id tương ứng
-
-Xem ảnh:
-
-- Lấy thông tin file theo file_id → Hiển thị ảnh từ S3
-- App VETC Cứu hộ dùng cùng file_id để hiển thị QR và CCCD cho Người tạm ứng
-
-Hủy yêu cầu:
-
-- Giữ nguyên các file_id trên yêu cầu, không xóa file
+Ảnh QR chuyển khoản, CCCD mặt trước, CCCD mặt sau gắn trực tiếp vào 1 rescue_advance_request qua các cột qr_file_id, id_card_front_file_id, id_card_back_file_id (FK bảng file).
 
 # Validate & Message
 
@@ -172,7 +210,7 @@ Hủy yêu cầu:
 
 | Table | Description |
 | --- | --- |
-| rescue_advance_request (mới) | Lưu yêu cầu tạm ứng theo đơn:<br>- id, rescue_order_v2_id (FK rescue_order_v2)<br>- advancer_code (= app_param.code của người tạm ứng)<br>- purpose (mặc định refund_customer)<br>- reimburse_by (mặc định accountant)<br>- requested_amount, actual_amount<br>- status: PENDING / CONFIRMED / REJECTED / CANCELLED<br>- note, reject_reason<br>- qr_file_id, cccd_front_file_id, cccd_back_file_id (FK file)<br>- proof_file_id (FK file, ủy nhiệm chi)<br>- account_holder<br>- created_by, created_at, updated_by, updated_at |
+| rescue_advance_request (mới) | Lưu yêu cầu tạm ứng theo đơn:<br>- id, rescue_order_v2_id (FK rescue_order_v2)<br>- advancer_code (= app_param.code của người tạm ứng)<br>- purpose (mặc định refund_customer)<br>- reimburse_by (mặc định accountant)<br>- requested_amount, actual_amount<br>- status: PENDING / CONFIRMED / REJECTED / CANCELLED<br>- note, reject_reason<br>- qr_file_id, id_card_front_file_id, id_card_back_file_id (FK file)<br>- proof_file_id (FK file, ủy nhiệm chi)<br>- account_holder<br>- created_by, created_at, updated_by, updated_at |
 | file | Lưu thông tin file đã upload lên S3<br>Dùng chung với các chức năng khác, không thay đổi cấu trúc |
 | app_param | Bổ sung nhóm RESCUE_ADVANCE_USER: Cấu hình người tạm ứng và số tiền cấu hình |
 | rescue_order_v2 | Xác định đơn đã tạo Đề nghị thanh toán → Khóa tạm ứng |
