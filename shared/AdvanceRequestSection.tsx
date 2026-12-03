@@ -59,12 +59,6 @@ const AdvanceRequestSection: React.FC<AdvanceRequestSectionProps> = ({
 
   const rows = getAdvanceRequests(orderId).filter((row) => row.status !== 'cancelled');
   const locked = isAdvanceLocked(orderId);
-  const reserved = rows.reduce((sum, row) => {
-    if (row.status === 'confirmed') return sum + (row.actualAmount ?? 0);
-    if (row.status === 'pending') return sum + row.requestedAmount;
-    return sum;
-  }, 0);
-  const cap = Math.max(0, refundAmount + supplierCost - reserved);
   const requestedTotal = rows
     .filter((row) => row.status === 'pending')
     .reduce((sum, row) => sum + row.requestedAmount, 0);
@@ -95,9 +89,7 @@ const AdvanceRequestSection: React.FC<AdvanceRequestSectionProps> = ({
     const nextErrors: FieldErrors = {};
     if (!advancerName) nextErrors.advancer = 'Chọn người tạm ứng.';
     if (!accountHolder.trim()) nextErrors.holder = 'Nhập tên chủ tài khoản.';
-    if (requested <= 0) nextErrors.amount = 'Nhập số tiền lớn hơn 0.';
-    else if (requested > cap) nextErrors.amount = `Vượt phần còn lại có thể ứng (${formatMoney(cap)}).`;
-    setFieldErrors(nextErrors);
+    if (requested <= 0) nextErrors.amount = 'Nhập số tiền lớn hơn 0.';    setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
     createAdvanceRequest({
       orderId,
@@ -214,9 +206,7 @@ const AdvanceRequestSection: React.FC<AdvanceRequestSectionProps> = ({
                 inputMode="numeric"
                 placeholder="0"
                 className={`${inputClass(Boolean(fieldErrors.amount))} text-right font-bold`}
-              />
-              <p className="mt-1 text-[10px] font-medium text-gray-500">Còn lại {formatMoney(cap)}</p>
-            </Field>
+              />            </Field>
             <Field label="Ghi chú">
               <input
                 value={note}
