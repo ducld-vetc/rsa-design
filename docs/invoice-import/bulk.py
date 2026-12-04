@@ -399,15 +399,5 @@ def bulk_data_logic():
     ], widths=[50, 180, 260, 900], width=1390)
 
 
-def bulk_open_points():
-    return [
-        row(['6', 'Thông tin xuất hóa đơn cho nút "Lấy thông tin"', 'Đơn cứu hộ: Dùng các cột invoice_* có sẵn trên rescue_order_v2, tiền lấy rescue_order_payment.total_amount\nGói cứu hộ: Chưa có cột thông tin xuất hóa đơn riêng → Đề xuất lấy owner_name / owner_phone / owner_address, gói doanh nghiệp lấy theo corporate_customer_id. Cần chốt Tên đơn vị, MST, Email của gói lấy từ đâu', 'Gói cứu hộ: Dùng dữ liệu bảng invoice\nĐơn cứu hộ: Gọi vào api này để lấy api/v2/rescue-orders/{id}']),
-        row(['7', 'Thuế suất khi xuất hàng loạt', 'Lấy theo cấu hình thuế suất của dịch vụ / gói (Design đang mock 8%)', 'Lấy bằng 8%']),
-        row(['8', 'Cách gọi phần mềm hóa đơn khi xuất nhiều dòng', 'Gửi bất đồng bộ qua queue, mỗi dòng 1 hóa đơn. Cần dev xác nhận giới hạn số dòng mỗi lần xuất và rate limit của MISA', 'Dev tự đề xuất phương án']),
-        row(['9', 'Mốc tính 24 giờ', 'Tính từ lúc ấn Tiếp tục ở bước Kiểm tra (Không tính từ lúc tải file). Dòng Đang xuất không bị hết hạn', 'OK']),
-        row(['10', 'Dòng Thất bại khi xuất', 'Không cho xuất lại trong cùng lượt, import lại ở lượt mới (Mã đã được giải phóng)', 'Có cho thử lại nhé.']),
-    ]
-
-
 def bulk_page():
     return bulk_overview() + bulk_flow() + bulk_screen_list() + bulk_template() + bulk_validation() + bulk_data_logic()

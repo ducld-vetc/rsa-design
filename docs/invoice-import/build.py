@@ -89,45 +89,15 @@ def permission():
 # ----------------------------------------------------------------- Data Dictionary
 EXIST, ADD, NEW = 'Có sẵn', 'Bổ sung', 'Tạo mới'
 DD_TABLES = [
-    ('invoice', 'Bổ sung cột', 'Hóa đơn của Đơn cứu hộ / Gói cứu hộ. Lưu hóa đơn tự động, hóa đơn import và hóa đơn xuất hàng loạt', 'Cả 3 tab'),
+    ('invoice', 'Bổ sung cột', 'Bảng hóa đơn có sẵn. Chỉ liệt kê cột bổ sung để phân biệt nguồn và truy vết lượt import / xuất hàng loạt', 'Cả 3 tab'),
     ('invoice_import_batch', NEW, 'Lượt import hóa đơn đã xuất', 'Tab Import'),
     ('invoice_import_line', NEW, 'Từng dòng của lượt import, lưu cả dòng lỗi để sửa và import lại', 'Tab Import'),
     ('invoice_bulk_batch', NEW, 'Lượt xuất hóa đơn hàng loạt, thời hạn xuất 24 giờ', 'Tab Xuất hàng loạt'),
     ('invoice_bulk_line', NEW, 'Từng dòng của lượt xuất, trạng thái xuất của từng đơn/gói', 'Tab Xuất hàng loạt'),
-    ('rescue_order_v2', EXIST + ' (Chỉ đọc)', 'Đơn cứu hộ: Tra mã đơn, tên khách', 'Tab Import, Tab Xuất hàng loạt'),
-    ('rescue_order_payment', EXIST + ' (Chỉ đọc)', 'Số tiền phải thu của đơn cứu hộ', 'Tab Import, Tab Xuất hàng loạt'),
-    ('package_purchase', EXIST + ' (Chỉ đọc)', 'Gói cứu hộ: Tra mã mua gói, trạng thái thanh toán, số tiền phải thu', 'Tab Import, Tab Xuất hàng loạt'),
 ]
 # (cột, kiểu, null, mô tả, trạng thái)
 DD_COLUMNS = {
     'invoice': [
-        ('invoice_id', 'bigint', 'N', 'Khóa chính', EXIST),
-        ('rescue_order_v2_id', 'bigint', 'Y', 'Đơn cứu hộ gắn hóa đơn → rescue_order_v2', EXIST),
-        ('purchase_id', 'bigint', 'Y', 'Gói cứu hộ gắn hóa đơn → package_purchase', EXIST),
-        ('invoice_kind', 'varchar(20)', 'N', 'NEW (Gốc) / ADJUST (Điều chỉnh) / REPLACE (Thay thế)', EXIST),
-        ('invoice_status', 'varchar(255)', 'Y', 'CREATED / DRAFT / SIGNED / FAILED / ADJUSTED', EXIST),
-        ('serial', 'varchar(20)', 'Y', 'Ký hiệu hóa đơn. VD: 1C26TAA', EXIST),
-        ('invoice_code', 'varchar(255)', 'Y', 'Số hóa đơn, 8 số', EXIST),
-        ('secure_id', 'varchar(100)', 'Y', 'Mã tra cứu', EXIST),
-        ('invoice_link', 'varchar(255)', 'Y', 'Link tra cứu', EXIST),
-        ('invoice_object_type', 'varchar(20)', 'Y', 'INDIVIDUAL (Cá nhân) / CORPORATE (Doanh nghiệp)', EXIST),
-        ('customer_name', 'varchar(255)', 'Y', 'Tên người mua', EXIST),
-        ('org_name', 'varchar(255)', 'Y', 'Tên đơn vị', EXIST),
-        ('tax_code', 'varchar(20)', 'Y', 'Mã số thuế', EXIST),
-        ('customer_address', 'varchar(255)', 'Y', 'Địa chỉ', EXIST),
-        ('email', 'varchar(255)', 'Y', 'Email nhận hóa đơn', EXIST),
-        ('phone', 'varchar(20)', 'Y', 'Số điện thoại', EXIST),
-        ('amount', 'bigint', 'Y', 'Tiền trước thuế', EXIST),
-        ('tax', 'bigint', 'N', 'Tiền thuế GTGT', EXIST),
-        ('total_amount', 'bigint', 'N', 'Tổng tiền thanh toán', EXIST),
-        ('payment_method', 'varchar(50)', 'Y', 'Hình thức thanh toán', EXIST),
-        ('sequence', 'integer', 'Y', 'Thứ tự hóa đơn của đối tượng (1, 2, …)', EXIST),
-        ('source_trans_id', 'varchar(100)', 'Y', '{Mã đơn / Mã mua gói}C{sequence 2 số}', EXIST),
-        ('version', 'integer', 'Y', 'Import / xuất hàng loạt ghi 1', EXIST),
-        ('issued_by', 'varchar(100)', 'Y', 'Người xuất hóa đơn', EXIST),
-        ('created_at', 'timestamp', 'Y', 'Ngày hóa đơn (Import: Theo cột Ngày hóa đơn; Xuất hàng loạt: Thời điểm xuất)', EXIST),
-        ('created_by', 'varchar(255)', 'Y', 'Người tạo', EXIST),
-        ('updated_at / updated_by', 'timestamp / varchar(255)', 'Y', 'Lần cập nhật cuối (Ghi đè hóa đơn lỗi)', EXIST),
         ('source', 'varchar(20)', 'N', 'Nguồn hóa đơn: AUTO (Mặc định) / IMPORT / BULK', ADD),
         ('import_batch_id', 'bigint', 'Y', 'Lượt import tạo / ghi đè hóa đơn → invoice_import_batch', ADD),
         ('bulk_batch_id', 'bigint', 'Y', 'Lượt xuất hàng loạt tạo / ghi đè hóa đơn → invoice_bulk_batch', ADD),
@@ -177,22 +147,6 @@ DD_COLUMNS = {
         ('message', 'text', 'Y', 'Lý do thất bại', NEW),
         ('invoice_id', 'bigint', 'Y', 'Hóa đơn đã tạo / ghi đè → invoice', NEW),
         ('issued_at / issued_by', 'timestamp / varchar(100)', 'Y', 'Thời điểm và người xuất', NEW),
-    ],
-    'rescue_order_v2': [
-        ('rescue_order_v2_id', 'bigint', 'N', 'Khóa chính', EXIST),
-        ('rescue_order_code', 'varchar(50)', 'N', 'Mã đơn RS1…', EXIST),
-        ('status', 'varchar(30)', 'N', 'Trạng thái đơn', EXIST),
-        ('rescuer_name', 'varchar(255)', 'Y', 'Tên khách, so với Tên người mua (Cảnh báo)', EXIST),
-    ],
-    'rescue_order_payment': [
-        ('rescue_order_v2_id', 'bigint', 'Y', 'Đơn cứu hộ → rescue_order_v2', EXIST),
-        ('total_amount', 'bigint', 'Y', 'Số tiền phải thu', EXIST),
-    ],
-    'package_purchase': [
-        ('purchase_id', 'bigint', 'N', 'Khóa chính', EXIST),
-        ('purchase_code', 'varchar(30)', 'N', 'Mã mua gói', EXIST),
-        ('status', 'varchar(10)', 'N', 'Đã thanh toán: \'1\' ACTIVE, \'3\' EXPIRING_SOON, \'4\' EXPIRED, \'6\' PENDING_PAYMENT_TIC', EXIST),
-        ('total_amount', 'bigint', 'Y', 'Số tiền phải thu', EXIST),
     ],
 }
 
@@ -573,24 +527,13 @@ def invoice_tab():
     return flow_t + '<h2>Danh sách màn hình</h2>' + table(SCREEN_HEAD, rows, SCREEN_W, 1425)
 
 
-def open_points():
-    return '<h1>Vấn đề cần chốt</h1>' + table(['#', 'Vấn đề', 'Đề xuất', 'Trả lời'], [
-        row(['1', 'Bảng invoice chưa có cột Ngày hóa đơn. Script thủ công hiện dùng created_at = now()', 'Bổ sung cột issued_at (date)', 'Dùng created_at cũng được']),
-        row(['2', 'Chưa phân biệt được hóa đơn tự động và hóa đơn import', 'Bổ sung cột source (AUTO / IMPORT) và import_batch_id', 'OK bổ sung']),
-        row(['3', 'Ghi đè hóa đơn tự động đang FAILED / DRAFT / CREATED', 'Ghi đè giống script thủ công hiện tại. Cần dev xác nhận không ảnh hưởng job xuất hóa đơn tự động (Job không retry lại hóa đơn đã SIGNED)', 'OK không ảnh hưởng']),
-        row(['4', 'Phân quyền', 'Chỉ RSA_ADMIN và RSA_KT', 'Bổ sung RSA_DOISOAT']),
-        row(['5', 'Trạng thái "đã thanh toán" của package_purchase', 'Đề xuất coi status in (1, 3, 4) là đã thanh toán. Cần dev xác nhận\nMã mua gói = package_purchase.purchase_code, có nhiều tiền tố (RS3…, RSA…, RS4V…, RS2…) → Không kiểm tra theo tiền tố', '1,3,4,6 nhé']),
-        *bulk.bulk_open_points(),
-    ], widths=[40, 420, 520, 260], width=1240)
-
-
 def page():
     rev = revision([
         ('2026-12-04', 'v.1', 'Khởi tạo tài liệu', False),
     ])
-    return (rev + reference() + overview() + permission() + data_dictionary() + flow() + screen_list()
+    return (rev + reference() + overview() + permission() + flow() + screen_list()
             + template_section() + validation_section() + data_logic()
-            + bulk.bulk_page() + invoice_tab() + open_points())
+            + bulk.bulk_page() + invoice_tab() + data_dictionary())
 
 
 if __name__ == '__main__':
