@@ -42,7 +42,7 @@ MAX_ROW = 1000
 # (header, required, nguồn khi Lấy thông tin, ghi chú, độ rộng, kiểu)
 COLUMNS = [
     ("Loại đối tượng", "Có", "Theo mã", '"Đơn cứu hộ" hoặc "Gói cứu hộ".', 16, "text"),
-    ("Mã đơn / Mã mua gói", "Có", "—", "Đơn cứu hộ: mã RS1… (đơn Hoàn thành). Gói cứu hộ: mã mua gói (gói đã thanh toán).", 22, "text"),
+    ("Mã đơn / Mã mua gói", "Có", "—", "Đơn cứu hộ: mã RS1…. Gói cứu hộ: mã mua gói (gói đã thanh toán).", 22, "text"),
     ("Đối tượng mua", "Có", "Thông tin xuất hóa đơn trên đơn/gói", '"Cá nhân" hoặc "Doanh nghiệp".', 15, "text"),
     ("Tên người mua", "Có", "Tên khách hàng", "Tên người mua hàng trên hóa đơn.", 24, "text"),
     ("Tên đơn vị", "Có điều kiện", "Tên công ty", "Bắt buộc với Doanh nghiệp.", 32, "text"),
@@ -231,7 +231,7 @@ def build_workbook(data_rows):
         "1. Mỗi dòng sheet XuatHoaDon là 1 Đơn cứu hộ (RS1…) hoặc 1 Gói cứu hộ (mã mua gói) cần xuất hóa đơn Gốc. Không đổi tên, thứ tự cột.",
         "2. Cột xanh lá = bắt buộc, cam = bắt buộc với Doanh nghiệp, xám = không bắt buộc.",
         "3. Có thể chỉ nhập Loại đối tượng + Mã, sau đó ấn \"Lấy thông tin\" trên màn Kiểm tra để hệ thống tự điền thông tin từ đơn/gói.",
-        "4. Đơn phải Hoàn thành, gói phải đã thanh toán, chưa có hóa đơn Gốc đã ký và không nằm trong lượt xuất khác đang chờ.",
+        "4. Gói phải đã thanh toán, chưa có hóa đơn Gốc đã ký và không nằm trong lượt xuất khác đang chờ.",
         "5. Tiền trước thuế và thuế GTGT do hệ thống tự tính từ Tổng tiền theo thuế suất của dịch vụ.",
         "6. Còn lỗi thì không qua được bước Xuất. Tải file lỗi về sửa rồi tải lại, hoặc sửa trực tiếp trên màn hình.",
         "7. Sau khi kiểm tra xong, các dòng chưa xuất có 24 giờ để xuất. Quá hạn sẽ tự chuyển Hết hạn, phải import lại.",

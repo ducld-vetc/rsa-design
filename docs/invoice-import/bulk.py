@@ -217,8 +217,8 @@ def bulk_template():
                    '- XuatHoaDon: Sheet nhập dữ liệu, mỗi dòng 1 đơn/gói. Có dropdown cho Loại đối tượng, Đối tượng mua\n'
                    '- ViDu: 3 dòng mẫu (Cá nhân đủ thông tin, Doanh nghiệp đủ thông tin, Chỉ có Loại + Mã)\n'
                    '- HuongDan: Hướng dẫn nhập và bảng cột\n'
-                   'File demo: 15 dòng hợp lệ, 4 dòng chỉ có Mã, 1 Doanh nghiệp thiếu MST + địa chỉ, 1 email sai, 1 lệch tiền, 1 ghi đè HĐ lỗi, 1 đơn đã có HĐ, 1 đơn đang xử lý, 1 trùng mã\n'
-                   '→ Sau khi ấn "Lấy thông tin dòng lỗi" chỉ còn 3 lỗi phải xóa dòng (Trùng mã, đã có HĐ, đơn đang xử lý)'])
+                   'File demo: 15 dòng hợp lệ, 4 dòng chỉ có Mã, 1 Doanh nghiệp thiếu MST + địa chỉ, 1 email sai, 1 lệch tiền, 1 ghi đè HĐ lỗi, 1 đơn đã có HĐ, 1 trùng mã, 1 đơn đang xử lý (Hợp lệ, không kiểm tra trạng thái đơn)\n'
+                   '→ Sau khi ấn "Lấy thông tin dòng lỗi" chỉ còn 2 lỗi phải xóa dòng (Trùng mã, đã có HĐ)'])
             + table(['#', 'Cột Excel', 'Bắt buộc', 'Lấy thông tin từ', 'Quy tắc'], rows,
                     widths=[40, 190, 120, 280, 560], width=1190)
             + '<h3>Giá trị hệ thống tự tính khi xuất</h3>'
@@ -251,12 +251,11 @@ def bulk_validation():
         group('Đối chiếu hệ thống (Giống Import hóa đơn)', 5),
         ('Mã đơn / Mã mua gói', 'Không tồn tại', E, 'Không tìm thấy mã trên hệ thống'),
         ('Mã đơn / Mã mua gói', 'Mã thuộc loại đối tượng khác cột Loại đối tượng', E, 'Mã này là {Đơn cứu hộ/Gói cứu hộ}, không khớp Loại đối tượng'),
-        ('Mã đơn', 'rescue_order_v2.status ≠ COMPLETED', E, 'Đơn đang {trạng thái}, chỉ nhận đơn Hoàn thành'),
         ('Mã mua gói', 'package_purchase.status không thuộc (\'1\', \'3\', \'4\', \'6\')', E, 'Gói {trạng thái}, chỉ nhận gói đã thanh toán'),
         ('Mã đơn / Mã mua gói', 'Đối tượng đã có hóa đơn Gốc SIGNED / ADJUSTED', E, 'Đã có hóa đơn Gốc đã ký ({ký hiệu} · {số})'),
         ('Mã đơn / Mã mua gói', 'Đang nằm ở dòng READY / ISSUING của lượt xuất khác chưa hết hạn', E, 'Đang chờ xuất ở lượt {Mã lượt} (hết hạn {dd/MM/yyyy HH:mm})'),
         ('Mã đơn / Mã mua gói', 'Đối tượng có hóa đơn FAILED / DRAFT / CREATED\n→ Khi xuất ghi đè hóa đơn đó (UPDATE), không thêm mới', W, 'Sẽ ghi đè hóa đơn #{invoice_id} đang {trạng thái}'),
-        ('Tổng tiền thanh toán', 'Lệch số tiền phải thu của đơn / gói quá 1đ', W, 'Lệch số tiền phải thu ({số tiền})'),
+        ('Tổng tiền thanh toán', 'Khác số tiền phải thu của đơn / gói', W, 'Lệch số tiền phải thu ({số tiền})'),
         group('Trùng trong file', 5),
         ('Mã đơn / Mã mua gói', 'Mã trùng dòng phía trên', E, 'Trùng mã với dòng {n}'),
     ]
@@ -299,7 +298,7 @@ create table invoice_bulk_line (
     excel_row           int not null,
     raw_values          jsonb not null,         -- 11 cột như trên file (đã sửa trên màn hình)
     rescue_order_v2_id  bigint,
-    purchase_id bigint,
+    purchase_id         bigint,
     action              varchar(10),            -- INSERT / UPDATE
     update_invoice_id   bigint,                 -- Hóa đơn lỗi sẽ ghi đè
     status              varchar(20) not null,   -- PENDING / READY / ISSUING / ISSUED / FAILED / EXPIRED

@@ -86,6 +86,134 @@ def permission():
     ], widths=[40, 150, 360, 300], width=850)
 
 
+# ----------------------------------------------------------------- Data Dictionary
+EXIST, ADD, NEW = 'Có sẵn', 'Bổ sung', 'Tạo mới'
+DD_TABLES = [
+    ('invoice', 'Bổ sung cột', 'Hóa đơn của Đơn cứu hộ / Gói cứu hộ. Lưu hóa đơn tự động, hóa đơn import và hóa đơn xuất hàng loạt', 'Cả 3 tab'),
+    ('invoice_import_batch', NEW, 'Lượt import hóa đơn đã xuất', 'Tab Import'),
+    ('invoice_import_line', NEW, 'Từng dòng của lượt import, lưu cả dòng lỗi để sửa và import lại', 'Tab Import'),
+    ('invoice_bulk_batch', NEW, 'Lượt xuất hóa đơn hàng loạt, thời hạn xuất 24 giờ', 'Tab Xuất hàng loạt'),
+    ('invoice_bulk_line', NEW, 'Từng dòng của lượt xuất, trạng thái xuất của từng đơn/gói', 'Tab Xuất hàng loạt'),
+    ('rescue_order_v2', EXIST + ' (Chỉ đọc)', 'Đơn cứu hộ: Tra mã đơn, tên khách', 'Tab Import, Tab Xuất hàng loạt'),
+    ('rescue_order_payment', EXIST + ' (Chỉ đọc)', 'Số tiền phải thu của đơn cứu hộ', 'Tab Import, Tab Xuất hàng loạt'),
+    ('package_purchase', EXIST + ' (Chỉ đọc)', 'Gói cứu hộ: Tra mã mua gói, trạng thái thanh toán, số tiền phải thu', 'Tab Import, Tab Xuất hàng loạt'),
+]
+# (cột, kiểu, null, mô tả, trạng thái)
+DD_COLUMNS = {
+    'invoice': [
+        ('invoice_id', 'bigint', 'N', 'Khóa chính', EXIST),
+        ('rescue_order_v2_id', 'bigint', 'Y', 'Đơn cứu hộ gắn hóa đơn → rescue_order_v2', EXIST),
+        ('purchase_id', 'bigint', 'Y', 'Gói cứu hộ gắn hóa đơn → package_purchase', EXIST),
+        ('invoice_kind', 'varchar(20)', 'N', 'NEW (Gốc) / ADJUST (Điều chỉnh) / REPLACE (Thay thế)', EXIST),
+        ('invoice_status', 'varchar(255)', 'Y', 'CREATED / DRAFT / SIGNED / FAILED / ADJUSTED', EXIST),
+        ('serial', 'varchar(20)', 'Y', 'Ký hiệu hóa đơn. VD: 1C26TAA', EXIST),
+        ('invoice_code', 'varchar(255)', 'Y', 'Số hóa đơn, 8 số', EXIST),
+        ('secure_id', 'varchar(100)', 'Y', 'Mã tra cứu', EXIST),
+        ('invoice_link', 'varchar(255)', 'Y', 'Link tra cứu', EXIST),
+        ('invoice_object_type', 'varchar(20)', 'Y', 'INDIVIDUAL (Cá nhân) / CORPORATE (Doanh nghiệp)', EXIST),
+        ('customer_name', 'varchar(255)', 'Y', 'Tên người mua', EXIST),
+        ('org_name', 'varchar(255)', 'Y', 'Tên đơn vị', EXIST),
+        ('tax_code', 'varchar(20)', 'Y', 'Mã số thuế', EXIST),
+        ('customer_address', 'varchar(255)', 'Y', 'Địa chỉ', EXIST),
+        ('email', 'varchar(255)', 'Y', 'Email nhận hóa đơn', EXIST),
+        ('phone', 'varchar(20)', 'Y', 'Số điện thoại', EXIST),
+        ('amount', 'bigint', 'Y', 'Tiền trước thuế', EXIST),
+        ('tax', 'bigint', 'N', 'Tiền thuế GTGT', EXIST),
+        ('total_amount', 'bigint', 'N', 'Tổng tiền thanh toán', EXIST),
+        ('payment_method', 'varchar(50)', 'Y', 'Hình thức thanh toán', EXIST),
+        ('sequence', 'integer', 'Y', 'Thứ tự hóa đơn của đối tượng (1, 2, …)', EXIST),
+        ('source_trans_id', 'varchar(100)', 'Y', '{Mã đơn / Mã mua gói}C{sequence 2 số}', EXIST),
+        ('version', 'integer', 'Y', 'Import / xuất hàng loạt ghi 1', EXIST),
+        ('issued_by', 'varchar(100)', 'Y', 'Người xuất hóa đơn', EXIST),
+        ('created_at', 'timestamp', 'Y', 'Ngày hóa đơn (Import: Theo cột Ngày hóa đơn; Xuất hàng loạt: Thời điểm xuất)', EXIST),
+        ('created_by', 'varchar(255)', 'Y', 'Người tạo', EXIST),
+        ('updated_at / updated_by', 'timestamp / varchar(255)', 'Y', 'Lần cập nhật cuối (Ghi đè hóa đơn lỗi)', EXIST),
+        ('source', 'varchar(20)', 'N', 'Nguồn hóa đơn: AUTO (Mặc định) / IMPORT / BULK', ADD),
+        ('import_batch_id', 'bigint', 'Y', 'Lượt import tạo / ghi đè hóa đơn → invoice_import_batch', ADD),
+        ('bulk_batch_id', 'bigint', 'Y', 'Lượt xuất hàng loạt tạo / ghi đè hóa đơn → invoice_bulk_batch', ADD),
+    ],
+    'invoice_import_batch': [
+        ('id', 'bigserial', 'N', 'Khóa chính', NEW),
+        ('import_code', 'varchar(30)', 'N', 'Mã import IHD{yyMMdd}-{nnn}, unique', NEW),
+        ('file_name', 'varchar(255)', 'N', 'Tên file Excel', NEW),
+        ('total_rows', 'int', 'N', 'Tổng dòng có dữ liệu', NEW),
+        ('success_rows', 'int', 'N', 'Số dòng ghi vào invoice', NEW),
+        ('error_rows', 'int', 'N', 'Số dòng lỗi', NEW),
+        ('rescue_order_rows', 'int', 'N', 'Số dòng thành công gắn Đơn cứu hộ', NEW),
+        ('package_rows', 'int', 'N', 'Số dòng thành công gắn Gói cứu hộ', NEW),
+        ('status', 'varchar(20)', 'N', 'SUCCESS / PARTIAL / FAILED', NEW),
+        ('created_at / created_by', 'timestamp / varchar(100)', 'N', 'Thời điểm và người import', NEW),
+    ],
+    'invoice_import_line': [
+        ('id', 'bigserial', 'N', 'Khóa chính', NEW),
+        ('batch_id', 'bigint', 'N', 'Lượt import → invoice_import_batch', NEW),
+        ('excel_row', 'int', 'N', 'Số dòng trên Excel', NEW),
+        ('result', 'varchar(10)', 'N', 'SUCCESS / FAILED', NEW),
+        ('action', 'varchar(10)', 'Y', 'INSERT (Thêm mới) / UPDATE (Ghi đè hóa đơn lỗi)', NEW),
+        ('invoice_id', 'bigint', 'Y', 'Hóa đơn đã ghi → invoice', NEW),
+        ('raw_values', 'jsonb', 'N', 'Giá trị 17 cột như trên file', NEW),
+        ('errors', 'jsonb', 'Y', 'Lỗi từng cột {cột: message}', NEW),
+    ],
+    'invoice_bulk_batch': [
+        ('id', 'bigserial', 'N', 'Khóa chính', NEW),
+        ('batch_code', 'varchar(30)', 'N', 'Mã lượt XHD{yyMMdd}-{nnn}, unique', NEW),
+        ('file_name', 'varchar(255)', 'N', 'Tên file Excel (Lần tải gần nhất)', NEW),
+        ('step', 'smallint', 'N', 'Bước hiện tại: 2 Xem dữ liệu / 3 Kiểm tra / 4 Xuất', NEW),
+        ('status', 'varchar(20)', 'N', 'CHECKING / READY / DONE / EXPIRED', NEW),
+        ('checked_at', 'timestamp', 'Y', 'Thời điểm kiểm tra xong (Sang bước 4)', NEW),
+        ('expires_at', 'timestamp', 'Y', 'Hạn xuất = checked_at + 24 giờ', NEW),
+        ('created_at / created_by', 'timestamp / varchar(100)', 'N', 'Thời điểm và người tạo lượt', NEW),
+    ],
+    'invoice_bulk_line': [
+        ('id', 'bigserial', 'N', 'Khóa chính', NEW),
+        ('batch_id', 'bigint', 'N', 'Lượt xuất → invoice_bulk_batch', NEW),
+        ('excel_row', 'int', 'N', 'Số dòng trên Excel', NEW),
+        ('raw_values', 'jsonb', 'N', 'Giá trị 11 cột (Đã sửa trên màn hình)', NEW),
+        ('rescue_order_v2_id', 'bigint', 'Y', 'Đơn cứu hộ → rescue_order_v2. Unique khi status in (READY, ISSUING, FAILED)', NEW),
+        ('purchase_id', 'bigint', 'Y', 'Gói cứu hộ → package_purchase. Unique khi status in (READY, ISSUING, FAILED)', NEW),
+        ('action', 'varchar(10)', 'Y', 'INSERT / UPDATE', NEW),
+        ('update_invoice_id', 'bigint', 'Y', 'Hóa đơn lỗi sẽ ghi đè → invoice', NEW),
+        ('status', 'varchar(20)', 'N', 'PENDING / READY / ISSUING / ISSUED / FAILED / EXPIRED', NEW),
+        ('message', 'text', 'Y', 'Lý do thất bại', NEW),
+        ('invoice_id', 'bigint', 'Y', 'Hóa đơn đã tạo / ghi đè → invoice', NEW),
+        ('issued_at / issued_by', 'timestamp / varchar(100)', 'Y', 'Thời điểm và người xuất', NEW),
+    ],
+    'rescue_order_v2': [
+        ('rescue_order_v2_id', 'bigint', 'N', 'Khóa chính', EXIST),
+        ('rescue_order_code', 'varchar(50)', 'N', 'Mã đơn RS1…', EXIST),
+        ('status', 'varchar(30)', 'N', 'Trạng thái đơn', EXIST),
+        ('rescuer_name', 'varchar(255)', 'Y', 'Tên khách, so với Tên người mua (Cảnh báo)', EXIST),
+    ],
+    'rescue_order_payment': [
+        ('rescue_order_v2_id', 'bigint', 'Y', 'Đơn cứu hộ → rescue_order_v2', EXIST),
+        ('total_amount', 'bigint', 'Y', 'Số tiền phải thu', EXIST),
+    ],
+    'package_purchase': [
+        ('purchase_id', 'bigint', 'N', 'Khóa chính', EXIST),
+        ('purchase_code', 'varchar(30)', 'N', 'Mã mua gói', EXIST),
+        ('status', 'varchar(10)', 'N', 'Đã thanh toán: \'1\' ACTIVE, \'3\' EXPIRING_SOON, \'4\' EXPIRED, \'6\' PENDING_PAYMENT_TIC', EXIST),
+        ('total_amount', 'bigint', 'Y', 'Số tiền phải thu', EXIST),
+    ],
+}
+
+
+def data_dictionary():
+    out = '<h1>Data Dictionary</h1><h2>Danh sách bảng</h2>' + table(
+        ['#', 'Bảng', 'Thay đổi', 'Mô tả', 'Dùng ở'],
+        [row([str(i), t, kind, desc, used]) for i, (t, kind, desc, used) in enumerate(DD_TABLES, start=1)],
+        widths=[40, 220, 160, 560, 240], width=1220)
+    out += blk('Quan hệ chính:\n'
+               '- invoice.rescue_order_v2_id → rescue_order_v2, invoice.purchase_id → package_purchase (Mỗi hóa đơn gắn đúng 1 trong 2)\n'
+               '- invoice.import_batch_id → invoice_import_batch; invoice_import_line.batch_id → invoice_import_batch; invoice_import_line.invoice_id → invoice\n'
+               '- invoice.bulk_batch_id → invoice_bulk_batch; invoice_bulk_line.batch_id → invoice_bulk_batch; invoice_bulk_line.invoice_id / update_invoice_id → invoice')
+    for t, *_r in DD_TABLES:
+        out += f'<h2>{t}</h2>' + table(
+            ['#', 'Cột', 'Kiểu', 'Null', 'Mô tả', 'Thay đổi'],
+            [row([str(i), c, ty, nl, d, st]) for i, (c, ty, nl, d, st) in enumerate(DD_COLUMNS[t], start=1)],
+            widths=[40, 220, 200, 60, 600, 100], width=1220)
+    return out
+
+
 # ----------------------------------------------------------------- Screen Description
 def flow():
     return '<h1>1. Tab Import — Import hóa đơn đã xuất</h1><h2>Luồng màn hình</h2>' + table(
@@ -148,8 +276,8 @@ def screen_list():
                    '- Trong file có từ 2 dòng :invoice_kind = \'NEW\' cùng :object_code',
                    '- Lỗi\n- Cảnh báo, action = UPDATE theo invoice_id đó\n- Lỗi ở dòng sau'],
                   ['2', 'Tổng tiền = Tiền trước thuế + Thuế. Lệch với số tiền phải thu chỉ cảnh báo.',
-                   '- abs(:amount + :tax − :total_amount) > 1\n'
-                   '- :invoice_kind = \'NEW\' and Số tiền phải thu > 0 and abs(:total_amount − Số tiền phải thu) > 1\n'
+                   '- :amount + :tax ≠ :total_amount\n'
+                   '- :invoice_kind = \'NEW\' and Số tiền phải thu > 0 and :total_amount ≠ Số tiền phải thu\n'
                    'Số tiền phải thu:\n- Đơn cứu hộ: rescue_order_payment.total_amount\n- Gói cứu hộ: package_purchase.total_amount',
                    '- Lỗi\n- Cảnh báo'],
                   ['3', 'Điều chỉnh/Thay thế phải ghi Số hóa đơn gốc đã ký của cùng đơn/gói.',
@@ -241,7 +369,7 @@ def validation_section():
         ('Tên đơn vị', 'Đối tượng mua = Doanh nghiệp và bỏ trống', E, 'Bắt buộc với Doanh nghiệp'),
         ('Tiền trước thuế, Thuế, Tổng tiền', 'Không phải số', E, 'Phải là số'),
         ('Tiền trước thuế, Thuế, Tổng tiền', 'Số âm và Loại hóa đơn khác Điều chỉnh', E, 'Không được âm (chỉ HĐ Điều chỉnh)'),
-        ('Tổng tiền thanh toán', '|Tiền trước thuế + Thuế − Tổng tiền| > 1', E, 'Phải bằng tiền trước thuế + thuế ({tổng})'),
+        ('Tổng tiền thanh toán', 'Tiền trước thuế + Thuế ≠ Tổng tiền', E, 'Phải bằng tiền trước thuế + thuế ({tổng})'),
         group('Đối chiếu hệ thống', 5),
         ('Mã đơn / Mã mua gói', 'Không tồn tại', E, 'Không tìm thấy mã trên hệ thống'),
         ('Mã đơn / Mã mua gói', 'Mã thuộc loại đối tượng khác với cột Loại đối tượng', E, 'Mã này là {Đơn cứu hộ/Gói cứu hộ}, không khớp Loại đối tượng'),
@@ -251,7 +379,7 @@ def validation_section():
         ('Số hóa đơn gốc', 'Điều chỉnh / Thay thế và bỏ trống', E, 'Bắt buộc với Điều chỉnh/Thay thế'),
         ('Số hóa đơn gốc', 'Không phải hóa đơn SIGNED / ADJUSTED của cùng đối tượng', E, 'Không phải hóa đơn đã ký của đơn/gói này'),
         ('Số hóa đơn gốc', 'Loại hóa đơn = Gốc nhưng có nhập\n→ Bỏ qua giá trị', W, 'Hóa đơn Gốc không cần số HĐ gốc — sẽ bỏ qua'),
-        ('Tổng tiền thanh toán', 'Gốc, lệch số tiền phải thu của đơn / gói quá 1đ', W, 'Lệch số tiền phải thu trên hệ thống ({số tiền})'),
+        ('Tổng tiền thanh toán', 'Gốc, khác số tiền phải thu của đơn / gói', W, 'Lệch số tiền phải thu trên hệ thống ({số tiền})'),
         ('Tên người mua', 'Khác tên khách hàng trên đơn / gói (Không phân biệt dấu, hoa thường)', W, 'Khác tên khách trên hệ thống ({tên})'),
         group('Trùng trong file', 5),
         ('Số hóa đơn', 'Ký hiệu + Số hóa đơn trùng dòng phía trên', E, 'Trùng ký hiệu + số với dòng {n}'),
@@ -277,7 +405,7 @@ def validation_section():
 # ----------------------------------------------------------------- Logic dữ liệu
 SQL_DDL = """
 -- Cột bổ sung trên invoice
-alter table invoice add column if not exists source varchar(20) default 'AUTO'; -- AUTO / IMPORT
+alter table invoice add column if not exists source varchar(20) default 'AUTO'; -- AUTO / IMPORT / BULK
 alter table invoice add column if not exists import_batch_id bigint;       -- Lượt import tạo / ghi đè hóa đơn
 
 -- Lượt import
@@ -460,7 +588,7 @@ def page():
     rev = revision([
         ('2026-12-04', 'v.1', 'Khởi tạo tài liệu', False),
     ])
-    return (rev + reference() + overview() + permission() + flow() + screen_list()
+    return (rev + reference() + overview() + permission() + data_dictionary() + flow() + screen_list()
             + template_section() + validation_section() + data_logic()
             + bulk.bulk_page() + invoice_tab() + open_points())
 

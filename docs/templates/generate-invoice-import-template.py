@@ -16,7 +16,7 @@ MAX_ROW = 2000
 # (header, required, db column, ghi chú, độ rộng, kiểu)  kiểu: text | money | date
 COLUMNS = [
     ("Loại đối tượng", "Có", "rescue_order_v2_id / purchase_id", '"Đơn cứu hộ" hoặc "Gói cứu hộ".\nQuyết định hóa đơn gắn vào bảng nào.', 16, "text"),
-    ("Mã đơn / Mã mua gói", "Có", "rescue_order_v2.rescue_order_code / package_purchase.purchase_code", "Đơn cứu hộ: mã RS1… (đơn phải Hoàn thành).\nGói cứu hộ: mã mua gói (gói đã thanh toán).", 22, "text"),
+    ("Mã đơn / Mã mua gói", "Có", "rescue_order_v2.rescue_order_code / package_purchase.purchase_code", "Đơn cứu hộ: mã RS1….\nGói cứu hộ: mã mua gói (gói đã thanh toán).", 22, "text"),
     ("Loại hóa đơn", "Có", "invoice_kind", '"Gốc" (NEW)\n"Điều chỉnh" (ADJUST)\n"Thay thế" (REPLACE).', 14, "text"),
     ("Số hóa đơn gốc", "Có điều kiện", "invoice.invoice_code", "Bắt buộc khi Loại hóa đơn là Điều chỉnh/Thay thế.\nPhải là hóa đơn đã ký của cùng đơn/gói.", 16, "text"),
     ("Ký hiệu hóa đơn", "Có", "serial", "Ký hiệu theo TT78, 7 ký tự.\nVD: 1C26TAA.", 15, "text"),
