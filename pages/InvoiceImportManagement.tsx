@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import {
   AlertTriangle,
@@ -14,6 +14,9 @@ import {
   Upload,
 } from 'lucide-react';
 import AppSelect from '../shared/AppSelect';
+import { CombinedSearchBar } from './rescue-partner-admin/adminUi';
+import InvoiceBulkIssue from './InvoiceBulkIssue';
+import { MOCK_BULK_BATCHES, MOCK_BULK_INVOICES, type BulkIssueBatch } from '../data/invoiceBulkIssueMockData';
 import {
   BUYER_TYPE_OPTIONS,
   INVOICE_FIELD_TO_HEADER,
@@ -43,7 +46,7 @@ import {
   type InvoiceRecord,
 } from '../data/invoiceImportMockData';
 
-type ScreenTab = 'batches' | 'invoices';
+type ScreenTab = 'batches' | 'bulk' | 'invoices';
 type PageView = 'main' | 'upload' | 'batch-detail';
 type DetailTab = 'failed' | 'success';
 
@@ -123,7 +126,7 @@ const ScreenTabs = <T extends string>({
         key={item.id}
         type="button"
         onClick={() => onChange(item.id)}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${
+        className={`inline-flex whitespace-nowrap items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${
           value === item.id ? 'bg-slate-700 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50'
         }`}
       >
@@ -148,6 +151,13 @@ const primaryBtnClass =
 const outlineBtnClass =
   'flex items-center space-x-2 bg-white text-gray-600 border border-gray-200 px-4 py-2 rounded font-bold text-sm hover:border-vetc-green hover:text-vetc-green transition-all disabled:opacity-50 disabled:cursor-not-allowed';
 const thClass = 'px-3 py-2 text-left font-bold border-r whitespace-nowrap';
+const compactPrimary =
+  'inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded bg-vetc-green px-3 text-xs font-bold text-white hover:bg-green-700';
+const compactOutline =
+  'inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded border border-gray-200 bg-white px-3 text-xs font-bold text-gray-600 hover:border-vetc-green hover:text-vetc-green disabled:cursor-not-allowed disabled:opacity-40';
+const ListHeader = ({ title }: { title: string }) => (
+  <div className="bg-vetc-green text-white px-4 py-2 font-bold text-sm uppercase tracking-wide">{title}</div>
+);
 
 const InvoiceImportManagement: React.FC = () => {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -158,7 +168,11 @@ const InvoiceImportManagement: React.FC = () => {
   const [systemInvoices, setSystemInvoices] = useState<InvoiceRecord[]>([
     ...MOCK_EXISTING_INVOICES,
     ...MOCK_IMPORTED_INVOICES,
+    ...MOCK_BULK_INVOICES,
   ]);
+  const [bulkBatches, setBulkBatches] = useState<BulkIssueBatch[]>(MOCK_BULK_BATCHES);
+  const [bulkWizard, setBulkWizard] = useState(false);
+  const onBulkWizardChange = useCallback((active: boolean) => setBulkWizard(active), []);
   const [batches, setBatches] = useState<InvoiceImportBatch[]>(MOCK_INVOICE_IMPORT_BATCHES);
   const [lines, setLines] = useState<InvoiceImportLine[]>(MOCK_INVOICE_IMPORT_LINES);
   const [selectedBatch, setSelectedBatch] = useState<InvoiceImportBatch | null>(null);
@@ -178,6 +192,32 @@ const InvoiceImportManagement: React.FC = () => {
   const [fInvoiceNo, setFInvoiceNo] = useState('');
   const [fObjectType, setFObjectType] = useState('');
   const [fSource, setFSource] = useState('');
+  // Ô tìm kiếm nhanh (giống Duyệt đề nghị thanh toán): chọn trường + nhập giá trị, ấn Tìm kiếm / Enter mới áp dụng
+  const [bField, setBField] = useState<'importCode' | 'fileName'>('importCode');
+  const [bDraft, setBDraft] = useState('');
+  const [iField, setIField] = useState<'objectCode' | 'invoiceNo'>('objectCode');
+  const [iDraft, setIDraft] = useState('');
+  const applyBatchSearch = () => {
+    setFImportCode(bField === 'importCode' ? bDraft : '');
+    setFFileName(bField === 'fileName' ? bDraft : '');
+  };
+  const clearBatchSearch = () => {
+    setBDraft('');
+    setFImportCode('');
+    setFFileName('');
+    setFBatchStatus('');
+  };
+  const applyInvoiceSearch = () => {
+    setFObjectCode(iField === 'objectCode' ? iDraft : '');
+    setFInvoiceNo(iField === 'invoiceNo' ? iDraft : '');
+  };
+  const clearInvoiceSearch = () => {
+    setIDraft('');
+    setFObjectCode('');
+    setFInvoiceNo('');
+    setFObjectType('');
+    setFSource('');
+  };
 
   const ctx = useMemo(() => ({ targets: MOCK_INVOICE_TARGETS, existing: systemInvoices }), [systemInvoices]);
 
@@ -422,7 +462,7 @@ const InvoiceImportManagement: React.FC = () => {
       'Tiền trước thuế': i.amount,
       'Tiền thuế GTGT': i.tax,
       'Tổng tiền thanh toán': i.totalAmount,
-      'Nguồn': i.source === 'IMPORT' ? `Import (${i.importCode})` : 'Tự động',
+      'Nguồn': i.source === 'IMPORT' ? `Import (${i.importCode})` : i.source === 'BULK' ? `Xuất hàng loạt (${i.importCode})` : 'Tự động',
     }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'HoaDon');
@@ -472,11 +512,14 @@ const InvoiceImportManagement: React.FC = () => {
         ? previewRows.length > 0
           ? 'Kiểm tra dữ liệu hóa đơn'
           : 'Tải file hóa đơn'
-        : 'Import hóa đơn';
+        : 'Import & xuất hóa đơn';
+
+  const hideHeader = pageView === 'main' && tab === 'bulk' && bulkWizard;
 
   return (
-    <div className="space-y-4 animate-in fade-in duration-500 w-full min-w-0 max-w-full">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+    <div className="space-y-3 animate-in fade-in duration-500 w-full min-w-0 max-w-full">
+      {!hideHeader && (
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div>
           {pageView !== 'main' && (
             <button
@@ -489,22 +532,17 @@ const InvoiceImportManagement: React.FC = () => {
             </button>
           )}
           <h1 className="text-lg font-black text-gray-800 uppercase tracking-tight">{title}</h1>
-          {pageView === 'main' && (
-            <p className="text-xs text-gray-500 mt-0.5">
-              Nhập hóa đơn kế toán đã xuất trên phần mềm bên thứ 3 cho Đơn cứu hộ và Gói cứu hộ.
-            </p>
-          )}
           {pageView === 'upload' && importFile && previewRows.length > 0 && (
             <p className="text-xs text-gray-500 mt-0.5">{importFile.name}</p>
           )}
-          {notice && <p className="text-sm text-vetc-green font-semibold mt-1">{notice}</p>}
         </div>
         {pageView === 'main' && (
           <ScreenTabs
             value={tab}
             onChange={setTab}
             items={[
-              { id: 'batches', label: 'Lượt import' },
+              { id: 'batches', label: 'Import' },
+              { id: 'bulk', label: 'Xuất hàng loạt' },
               { id: 'invoices', label: 'Hóa đơn' },
             ]}
           />
@@ -532,6 +570,13 @@ const InvoiceImportManagement: React.FC = () => {
           </div>
         )}
       </div>
+      )}
+
+      {notice && !hideHeader && (
+        <div className="rounded border border-green-200 bg-green-50 px-3 py-1.5 text-sm font-medium text-green-800">
+          {notice}
+        </div>
+      )}
 
       <input
         ref={fileRef}
@@ -544,71 +589,52 @@ const InvoiceImportManagement: React.FC = () => {
       {/* ============================== LƯỢT IMPORT ============================== */}
       {pageView === 'main' && tab === 'batches' && (
         <>
-          <div className="border rounded-lg shadow-sm overflow-hidden bg-white">
-            <SectionHeader title="Tra cứu" icon={<Search size={16} />} />
-            <div className="p-4 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="min-w-0">
-                  <label className={labelClass}>Mã import</label>
-                  <input
-                    className={inputClass}
-                    value={fImportCode}
-                    onChange={(e) => setFImportCode(e.target.value)}
-                    placeholder="Nhập mã import"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <label className={labelClass}>Tên file</label>
-                  <input
-                    className={inputClass}
-                    value={fFileName}
-                    onChange={(e) => setFFileName(e.target.value)}
-                    placeholder="Nhập tên file"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <label className={labelClass}>Trạng thái</label>
-                  <AppSelect
-                    options={[
-                      { value: '', label: 'Tất cả' },
-                      ...Object.entries(BATCH_STATUS).map(([value, c]) => ({ value, label: c.label })),
-                    ]}
-                    value={fBatchStatus}
-                    onChange={setFBatchStatus}
-                    placeholder="Tất cả"
-                  />
-                </div>
-              </div>
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-gray-100">
-                <button type="button" onClick={openUpload} className={primaryBtnClass}>
-                  <Upload size={16} />
-                  <span>Import hóa đơn</span>
-                </button>
-                <div className="flex items-center gap-2">
-                  <a href={TEMPLATE_URL} download className={outlineBtnClass}>
-                    <Download size={16} />
-                    <span>Tải file mẫu</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFImportCode('');
-                      setFFileName('');
-                      setFBatchStatus('');
-                    }}
-                    disabled={!fImportCode && !fFileName && !fBatchStatus}
-                    className={outlineBtnClass}
-                  >
-                    <Trash2 size={14} />
-                    <span>Xóa lọc</span>
-                  </button>
-                </div>
-              </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <CombinedSearchBar
+              field={bField}
+              value={bDraft}
+              options={[
+                { value: 'importCode', label: 'Mã import' },
+                { value: 'fileName', label: 'Tên file' },
+              ]}
+              onFieldChange={(next) => {
+                setBField(next);
+                setBDraft('');
+              }}
+              onValueChange={setBDraft}
+              onSubmit={applyBatchSearch}
+            />
+            <div className="w-40 shrink-0">
+              <AppSelect
+                options={[
+                  { value: '', label: 'Tất cả trạng thái' },
+                  ...Object.entries(BATCH_STATUS).map(([value, c]) => ({ value, label: c.label })),
+                ]}
+                value={fBatchStatus}
+                onChange={setFBatchStatus}
+                placeholder="Tất cả trạng thái"
+              />
             </div>
+            <button type="button" onClick={applyBatchSearch} className={compactPrimary}>
+              <Search size={14} />
+              <span>Tìm kiếm</span>
+            </button>
+            <button type="button" onClick={clearBatchSearch} disabled={!bDraft && !fImportCode && !fFileName && !fBatchStatus} className={compactOutline}>
+              <Trash2 size={14} />
+              <span>Xóa lọc</span>
+            </button>
+            <button type="button" onClick={openUpload} className={compactPrimary}>
+              <Upload size={14} />
+              <span>Import hóa đơn</span>
+            </button>
+            <a href={TEMPLATE_URL} download className={compactOutline}>
+              <Download size={14} />
+              <span>Tải file mẫu</span>
+            </a>
           </div>
 
           <div className="border rounded-lg shadow-sm bg-white w-full min-w-0 overflow-hidden">
-            <SectionHeader title="Danh sách lượt import" icon={<FileSpreadsheet size={16} />} />
+            <ListHeader title="Danh sách lượt import" />
             <div className="w-full overflow-x-auto custom-scrollbar">
               <table className="w-full text-xs border-separate border-spacing-0 min-w-[1080px]">
                 <thead>
@@ -698,79 +724,78 @@ const InvoiceImportManagement: React.FC = () => {
         </>
       )}
 
+      {/* ============================== XUẤT HÀNG LOẠT ============================== */}
+      {pageView === 'main' && tab === 'bulk' && (
+        <InvoiceBulkIssue
+          currentUser={CURRENT_USER}
+          invoices={systemInvoices}
+          setInvoices={setSystemInvoices}
+          batches={bulkBatches}
+          setBatches={setBulkBatches}
+          onWizardChange={onBulkWizardChange}
+        />
+      )}
+
       {/* ============================== HÓA ĐƠN ============================== */}
       {pageView === 'main' && tab === 'invoices' && (
         <>
-          <div className="border rounded-lg shadow-sm overflow-hidden bg-white">
-            <SectionHeader title="Tra cứu" icon={<Search size={16} />} />
-            <div className="p-4 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="min-w-0">
-                  <label className={labelClass}>Mã đơn / Mã mua gói</label>
-                  <input
-                    className={inputClass}
-                    value={fObjectCode}
-                    onChange={(e) => setFObjectCode(e.target.value)}
-                    placeholder="RS1… / RS3…"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <label className={labelClass}>Số hóa đơn</label>
-                  <input
-                    className={inputClass}
-                    value={fInvoiceNo}
-                    onChange={(e) => setFInvoiceNo(e.target.value)}
-                    placeholder="Nhập số hóa đơn"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <label className={labelClass}>Loại đối tượng</label>
-                  <AppSelect
-                    options={[{ value: '', label: 'Tất cả' }, ...OBJECT_TYPE_OPTIONS]}
-                    value={fObjectType}
-                    onChange={setFObjectType}
-                    placeholder="Tất cả"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <label className={labelClass}>Nguồn</label>
-                  <AppSelect
-                    options={[
-                      { value: '', label: 'Tất cả' },
-                      { value: 'AUTO', label: 'Tự động' },
-                      { value: 'IMPORT', label: 'Import' },
-                    ]}
-                    value={fSource}
-                    onChange={setFSource}
-                    placeholder="Tất cả"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-between gap-3 pt-2 border-t border-gray-100">
-                <button type="button" onClick={exportInvoices} className={primaryBtnClass}>
-                  <Download size={16} />
-                  <span>Xuất Excel</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFObjectCode('');
-                    setFInvoiceNo('');
-                    setFObjectType('');
-                    setFSource('');
-                  }}
-                  disabled={!fObjectCode && !fInvoiceNo && !fObjectType && !fSource}
-                  className={outlineBtnClass}
-                >
-                  <Trash2 size={14} />
-                  <span>Xóa lọc</span>
-                </button>
-              </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <CombinedSearchBar
+              field={iField}
+              value={iDraft}
+              options={[
+                { value: 'objectCode', label: 'Mã đơn / gói' },
+                { value: 'invoiceNo', label: 'Số hóa đơn' },
+              ]}
+              onFieldChange={(next) => {
+                setIField(next);
+                setIDraft('');
+              }}
+              onValueChange={setIDraft}
+              onSubmit={applyInvoiceSearch}
+            />
+            <div className="w-40 shrink-0">
+              <AppSelect
+                options={[{ value: '', label: 'Tất cả đối tượng' }, ...OBJECT_TYPE_OPTIONS]}
+                value={fObjectType}
+                onChange={setFObjectType}
+                placeholder="Tất cả đối tượng"
+              />
             </div>
+            <div className="w-40 shrink-0">
+              <AppSelect
+                options={[
+                  { value: '', label: 'Tất cả nguồn' },
+                  { value: 'AUTO', label: 'Tự động' },
+                  { value: 'IMPORT', label: 'Import' },
+                  { value: 'BULK', label: 'Xuất hàng loạt' },
+                ]}
+                value={fSource}
+                onChange={setFSource}
+                placeholder="Tất cả nguồn"
+              />
+            </div>
+            <button type="button" onClick={applyInvoiceSearch} className={compactPrimary}>
+              <Search size={14} />
+              <span>Tìm kiếm</span>
+            </button>
+            <button
+              type="button"
+              onClick={clearInvoiceSearch}
+              disabled={!iDraft && !fObjectCode && !fInvoiceNo && !fObjectType && !fSource}
+              className={compactOutline}
+            >
+              <Trash2 size={14} />
+              <span>Xóa lọc</span>
+            </button>
+            <button type="button" onClick={exportInvoices} className={compactPrimary}>
+              <FileSpreadsheet size={14} />
+              <span>Xuất Excel</span>
+            </button>
           </div>
 
           <div className="border rounded-lg shadow-sm bg-white w-full min-w-0 overflow-hidden">
-            <SectionHeader title={`Danh sách hóa đơn (${filteredInvoices.length})`} icon={<Receipt size={16} />} />
+            <ListHeader title={`Danh sách hóa đơn (${filteredInvoices.length})`} />
             <div className="w-full overflow-x-auto custom-scrollbar">
               <table className="w-full text-xs border-separate border-spacing-0 min-w-[1280px]">
                 <thead>
@@ -828,6 +853,10 @@ const InvoiceImportManagement: React.FC = () => {
                         {inv.source === 'IMPORT' ? (
                           <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border bg-blue-50 text-blue-700 border-blue-200">
                             Import · {inv.importCode}
+                          </span>
+                        ) : inv.source === 'BULK' ? (
+                          <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border bg-purple-50 text-purple-700 border-purple-200 whitespace-nowrap">
+                            Xuất hàng loạt · {inv.importCode}
                           </span>
                         ) : (
                           <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border bg-gray-50 text-gray-600 border-gray-200">

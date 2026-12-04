@@ -16,7 +16,7 @@ MAX_ROW = 2000
 # (header, required, db column, ghi chú, độ rộng, kiểu)  kiểu: text | money | date
 COLUMNS = [
     ("Loại đối tượng", "Có", "rescue_order_v2_id / package_purchase_id", '"Đơn cứu hộ" hoặc "Gói cứu hộ". Quyết định hóa đơn gắn vào bảng nào.', 16, "text"),
-    ("Mã đơn / Mã mua gói", "Có", "rescue_order_v2.code / package_purchase.code", "Đơn cứu hộ: mã RS1… (đơn phải Hoàn thành). Gói cứu hộ: mã RS3… (gói đã thanh toán).", 22, "text"),
+    ("Mã đơn / Mã mua gói", "Có", "rescue_order_v2.rescue_order_code / package_purchase.purchase_code", "Đơn cứu hộ: mã RS1… (đơn phải Hoàn thành). Gói cứu hộ: mã mua gói (gói đã thanh toán).", 22, "text"),
     ("Loại hóa đơn", "Có", "invoice_kind", '"Gốc" (NEW), "Điều chỉnh" (ADJUST) hoặc "Thay thế" (REPLACE).', 14, "text"),
     ("Số hóa đơn gốc", "Có điều kiện", "(tham chiếu) invoice.invoice_code", "Bắt buộc khi Loại hóa đơn là Điều chỉnh/Thay thế. Phải là hóa đơn đã ký của cùng đơn/gói.", 16, "text"),
     ("Ký hiệu hóa đơn", "Có", "serial", "Ký hiệu theo TT78, 7 ký tự. VD: 1C26TAA.", 15, "text"),
@@ -108,7 +108,7 @@ def build():
     notes = [
         "1. Nhập dữ liệu vào sheet HoaDon, mỗi dòng là 1 hóa đơn. Không đổi tên, thứ tự hay thêm/bớt cột. Sheet ViDu chỉ để tham khảo.",
         "2. Cột tiêu đề xanh lá = bắt buộc, cam = bắt buộc theo điều kiện, xám = không bắt buộc.",
-        "3. Mỗi hóa đơn gắn với đúng 1 Đơn cứu hộ (mã RS1…) hoặc 1 Gói cứu hộ (mã RS3…).",
+        "3. Mỗi hóa đơn gắn với đúng 1 Đơn cứu hộ (mã RS1…) hoặc 1 Gói cứu hộ (mã mua gói).",
         "4. Mỗi đơn/gói chỉ có 1 hóa đơn Gốc đã ký. Nếu hóa đơn tự động trên hệ thống đang lỗi/chưa ký, dòng import sẽ ghi đè hóa đơn đó.",
         "5. Ký hiệu + Số hóa đơn không được trùng trong file và trên hệ thống.",
         "6. Ngày nhập dạng dd/MM/yyyy (định dạng Text). Số tiền nhập số nguyên, không ghi đơn vị.",

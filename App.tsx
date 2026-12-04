@@ -588,7 +588,7 @@ const App: React.FC = () => {
       return ['Quản trị hệ thống', 'Gói cứu hộ', 'Cấu hình gói cứu hộ'];
     }
     if (currentStep === Step.INVOICE_IMPORT) {
-      return ['Quản trị hệ thống', 'Quản lý thanh toán', 'Import hóa đơn'];
+      return ['Quản trị hệ thống', 'Quản lý thanh toán', 'Import & xuất hóa đơn'];
     }
     if (currentStep === Step.PAYMENT_REQUEST_APPROVAL) {
       return ['Quản trị hệ thống', 'Quản lý thanh toán', 'Duyệt đề nghị thanh toán'];

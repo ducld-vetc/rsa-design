@@ -357,7 +357,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                       className={`flex items-center gap-2 text-[13px] px-2 py-1.5 rounded cursor-pointer leading-snug ${currentStep === Step.INVOICE_IMPORT ? 'font-semibold text-blue-600 bg-blue-50' : 'text-gray-600 hover:bg-gray-100'}`}
                     >
                       <FileSpreadsheet size={13} className="shrink-0" />
-                      <span className="whitespace-nowrap">Import hóa đơn</span>
+                      <span className="whitespace-nowrap">Import & xuất hóa đơn</span>
                     </div>
                   </div>
                 )}

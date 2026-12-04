@@ -1,9 +1,10 @@
 import { DEMO_INVOICE_TARGETS } from './invoiceImportDemoTargets';
+import { BULK_DEMO_TARGETS, BULK_SEED_TARGETS } from './invoiceBulkDemoTargets';
 /**
  * Import hóa đơn đã xuất từ phần mềm bên thứ 3 (MISA meInvoice, ...) vào bảng `invoice`.
  * Một dòng Excel = một bản ghi `invoice`, gắn với ĐÚNG MỘT trong hai đối tượng:
  *  - Đơn cứu hộ  → invoice.rescue_order_v2_id  (mã đơn dạng RS1…)
- *  - Gói cứu hộ  → invoice.package_purchase_id (mã mua gói dạng RS3…)
+ *  - Gói cứu hộ  → invoice.package_purchase_id (package_purchase.purchase_code)
  *
  * Cột template ↔ cột DB: xem INVOICE_IMPORT_COLUMNS.
  * Cột hệ thống tự sinh khi ghi: invoice_status = SIGNED, version = 1,
@@ -59,9 +60,9 @@ export const INVOICE_IMPORT_COLUMNS: InvoiceImportColumn[] = [
   {
     field: 'objectCode',
     header: 'Mã đơn / Mã mua gói',
-    dbColumn: 'rescue_order_v2.code / package_purchase.code',
+    dbColumn: 'rescue_order_v2.rescue_order_code / package_purchase.purchase_code',
     required: 'Có',
-    note: 'Đơn cứu hộ: mã RS1… (đơn phải ở trạng thái Hoàn thành). Gói cứu hộ: mã RS3… (gói đã thanh toán).',
+    note: 'Đơn cứu hộ: mã RS1… (đơn phải ở trạng thái Hoàn thành). Gói cứu hộ: mã mua gói (gói đã thanh toán).',
     example: 'RS12608200007',
   },
   {
@@ -211,7 +212,7 @@ export const labelOf = <T extends string>(options: Array<{ value: T; label: stri
   options.find((o) => o.value === value)?.label ?? value;
 
 /** Chuẩn hóa giá trị người dùng gõ ("Đơn cứu hộ", "rescue_order", "don cuu ho") → mã enum. */
-const stripVn = (s: string) =>
+export const stripVn = (s: string) =>
   s
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -220,7 +221,7 @@ const stripVn = (s: string) =>
     .trim()
     .toLowerCase();
 
-const matchOption = <T extends string>(options: Array<{ value: T; label: string }>, raw: string): T | '' => {
+export const matchOption = <T extends string>(options: Array<{ value: T; label: string }>, raw: string): T | '' => {
   const key = stripVn(raw);
   if (!key) return '';
   const hit = options.find((o) => stripVn(o.value) === key || stripVn(o.label) === key);
@@ -242,6 +243,14 @@ export interface InvoiceTargetObject {
   customerName: string;
   /** Số tiền KH phải trả trên hệ thống — dùng để cảnh báo khi lệch Tổng tiền. */
   payableAmount: number;
+  /** Thông tin xuất hóa đơn lưu trên đơn/gói — dùng cho nút "Lấy thông tin" (Xuất hàng loạt). */
+  buyerType?: InvoiceBuyerType;
+  orgName?: string;
+  taxCode?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  paymentMethod?: string;
 }
 
 export const MOCK_INVOICE_TARGETS: InvoiceTargetObject[] = [
@@ -257,6 +266,9 @@ export const MOCK_INVOICE_TARGETS: InvoiceTargetObject[] = [
   { id: 9004, code: 'RS32606200000077', type: 'PACKAGE_PURCHASE', status: 'PAID', statusLabel: 'Đã thanh toán', eligible: true, customerName: 'Công ty TNHH Logistics An Khang', payableAmount: 2990000 },
   // Đơn/gói cho file demo 50 dòng (public/templates/demo_import_hoa_don_50.xlsx)
   ...DEMO_INVOICE_TARGETS,
+  // Đơn/gói cho Xuất hóa đơn hàng loạt (file demo + các lượt xuất mẫu)
+  ...BULK_DEMO_TARGETS,
+  ...BULK_SEED_TARGETS,
 ];
 
 export interface InvoiceRecord {
@@ -281,8 +293,9 @@ export interface InvoiceRecord {
   issuedBy: string;
   sequence: number;
   sourceTransId: string;
-  /** AUTO = hệ thống tự xuất; IMPORT = nhập từ Excel */
-  source: 'AUTO' | 'IMPORT';
+  /** AUTO = hệ thống tự xuất; IMPORT = nhập từ Excel; BULK = xuất hàng loạt */
+  source: 'AUTO' | 'IMPORT' | 'BULK';
+  /** Mã lượt import (IHD…) hoặc mã lượt xuất hàng loạt (XHD…) */
   importCode?: string;
   createdAt: string;
   createdBy: string;
