@@ -15,23 +15,23 @@ MAX_ROW = 2000
 
 # (header, required, db column, ghi chú, độ rộng, kiểu)  kiểu: text | money | date
 COLUMNS = [
-    ("Loại đối tượng", "Có", "rescue_order_v2_id / package_purchase_id", '"Đơn cứu hộ" hoặc "Gói cứu hộ". Quyết định hóa đơn gắn vào bảng nào.', 16, "text"),
-    ("Mã đơn / Mã mua gói", "Có", "rescue_order_v2.rescue_order_code / package_purchase.purchase_code", "Đơn cứu hộ: mã RS1… (đơn phải Hoàn thành). Gói cứu hộ: mã mua gói (gói đã thanh toán).", 22, "text"),
-    ("Loại hóa đơn", "Có", "invoice_kind", '"Gốc" (NEW), "Điều chỉnh" (ADJUST) hoặc "Thay thế" (REPLACE).', 14, "text"),
-    ("Số hóa đơn gốc", "Có điều kiện", "(tham chiếu) invoice.invoice_code", "Bắt buộc khi Loại hóa đơn là Điều chỉnh/Thay thế. Phải là hóa đơn đã ký của cùng đơn/gói.", 16, "text"),
-    ("Ký hiệu hóa đơn", "Có", "serial", "Ký hiệu theo TT78, 7 ký tự. VD: 1C26TAA.", 15, "text"),
-    ("Số hóa đơn", "Có", "invoice_code", "Chỉ gồm chữ số, tối đa 8 số. Hệ thống tự thêm số 0 đằng trước cho đủ 8 số.", 13, "text"),
-    ("Ngày hóa đơn", "Có", "issued_at (đề xuất bổ sung)", "Định dạng dd/MM/yyyy. Không được sau ngày import.", 13, "date"),
+    ("Loại đối tượng", "Có", "rescue_order_v2_id / purchase_id", '"Đơn cứu hộ" hoặc "Gói cứu hộ".\nQuyết định hóa đơn gắn vào bảng nào.', 16, "text"),
+    ("Mã đơn / Mã mua gói", "Có", "rescue_order_v2.rescue_order_code / package_purchase.purchase_code", "Đơn cứu hộ: mã RS1… (đơn phải Hoàn thành).\nGói cứu hộ: mã mua gói (gói đã thanh toán).", 22, "text"),
+    ("Loại hóa đơn", "Có", "invoice_kind", '"Gốc" (NEW)\n"Điều chỉnh" (ADJUST)\n"Thay thế" (REPLACE).', 14, "text"),
+    ("Số hóa đơn gốc", "Có điều kiện", "invoice.invoice_code", "Bắt buộc khi Loại hóa đơn là Điều chỉnh/Thay thế.\nPhải là hóa đơn đã ký của cùng đơn/gói.", 16, "text"),
+    ("Ký hiệu hóa đơn", "Có", "serial", "Ký hiệu theo TT78, 7 ký tự.\nVD: 1C26TAA.", 15, "text"),
+    ("Số hóa đơn", "Có", "invoice_code", "Chỉ gồm chữ số, tối đa 8 số.\nHệ thống tự thêm số 0 đằng trước cho đủ 8 số.", 13, "text"),
+    ("Ngày hóa đơn", "Có", "created_at", "Định dạng dd/MM/yyyy.", 13, "date"),
     ("Mã tra cứu", "Có", "secure_id", "Mã tra cứu trên phần mềm hóa đơn.", 16, "text"),
-    ("Link tra cứu", "Không", "invoice_link", "Để trống → hệ thống tự ghép https://www.meinvoice.vn/tra-cuu/?sc=<Mã tra cứu>.", 34, "text"),
+    ("Link tra cứu", "Không", "invoice_link", "", 34, "text"),
     ("Đối tượng mua", "Có", "invoice_object_type", '"Cá nhân" (INDIVIDUAL) hoặc "Doanh nghiệp" (CORPORATE).', 15, "text"),
     ("Tên người mua", "Có", "customer_name", "Tên người mua hàng trên hóa đơn.", 24, "text"),
-    ("Tên đơn vị", "Có điều kiện", "org_name", "Bắt buộc với Doanh nghiệp. Cá nhân để trống → lấy theo Tên người mua.", 30, "text"),
-    ("Tiền trước thuế", "Có", "amount", "Số, đơn vị VNĐ. Chỉ hóa đơn Điều chỉnh được nhập số âm (điều chỉnh giảm).", 15, "money"),
+    ("Tên đơn vị", "Có điều kiện", "org_name", "Bắt buộc với Doanh nghiệp.\nCá nhân để trống → lấy theo Tên người mua.", 30, "text"),
+    ("Tiền trước thuế", "Có", "amount", "Số, đơn vị VNĐ.\nChỉ hóa đơn Điều chỉnh được nhập số âm (điều chỉnh giảm).", 15, "money"),
     ("Tiền thuế GTGT", "Có", "tax", "Số, đơn vị VNĐ.", 15, "money"),
-    ("Tổng tiền thanh toán", "Có", "total_amount", "Phải bằng Tiền trước thuế + Tiền thuế GTGT (lệch tối đa 1 đ).", 18, "money"),
-    ("Hình thức thanh toán", "Không", "payment_method", "Ghi như trên hóa đơn. VD: Chuyển khoản/Tiền mặt.", 22, "text"),
-    ("Người xuất hóa đơn", "Không", "issued_by", "Username kế toán xuất hóa đơn. Để trống → lấy người import.", 18, "text"),
+    ("Tổng tiền thanh toán", "Có", "total_amount", "Phải bằng Tiền trước thuế + Tiền thuế GTGT", 18, "money"),
+    ("Hình thức thanh toán", "Không", "payment_method", "Ghi như trên hóa đơn.\nVD: Chuyển khoản/Tiền mặt.", 22, "text"),
+    ("Người xuất hóa đơn", "Không", "issued_by", "Username kế toán xuất hóa đơn.\nĐể trống → lấy người import.", 18, "text"),
 ]
 
 SAMPLES = [

@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'payment-request'))
 from build import Raw, blk, code, group, mini, row, table  # noqa: E402
 
-TOOLBAR_GROUP = 'Thanh công cụ (1 hàng, bố cục giống màn Duyệt đề nghị thanh toán, không có khung Tra cứu)'
+TOOLBAR_GROUP = 'Thanh công cụ'
 
 _spec = importlib.util.spec_from_file_location(
     'bulk_tpl', os.path.join(HERE, '..', 'templates', 'generate-invoice-bulk-issue-files.py'))
@@ -45,11 +45,12 @@ def bulk_overview():
              '4. Xuất hóa đơn: Hết lỗi mới sang được bước này. Chọn từng dòng để xuất hoặc xuất tất cả']),
         row(['Thời hạn xuất',
              'Tính từ lúc kiểm tra xong (Ấn Tiếp tục ở bước 3) → 24 giờ\n'
-             'Dòng chưa xuất khi hết hạn → Tự chuyển Hết hạn (EXPIRED), không xuất được nữa, phải import lại ở lượt mới\n'
+             'Dòng Chờ xuất / Thất bại khi hết hạn → Tự chuyển Hết hạn (EXPIRED), không xuất được nữa, phải import lại ở lượt mới\n'
              'Trong thời hạn, đơn/gói của lượt được giữ chỗ: Lượt khác không kiểm tra qua được đơn/gói đó']),
         row(['Kiểm tra khi xuất',
              'Khi ấn Xuất, hệ thống kiểm tra lại với bảng invoice theo đúng logic như Import hóa đơn (Gốc)\n'
-             'Dòng không đạt → Chuyển Thất bại kèm lý do, không xuất']),
+             'Dòng không đạt hoặc phần mềm hóa đơn trả lỗi → Chuyển Thất bại kèm lý do\n'
+             'Dòng Thất bại được thử lại (Xuất lại) trong thời hạn của lượt']),
         row(['Loại hóa đơn', 'Chỉ hóa đơn Gốc (NEW). Điều chỉnh / Thay thế vẫn làm từ chi tiết đơn/gói']),
     ], widths=[200, 760], width=960))
 
@@ -109,7 +110,6 @@ def bulk_screen_list():
         row(['11', 'Nút Tải file mẫu, File demo', 'Button', 'N/A', f'Tải {BULK_TEMPLATE_FILE} / {BULK_DEMO_FILE}', '']),
         row(['12', 'Lưu ý', 'Label', 'N/A',
              '- Mỗi dòng là 1 đơn/gói cần xuất hóa đơn Gốc. Có thể chỉ nhập Loại đối tượng + Mã, rồi ấn "Lấy thông tin" ở bước Kiểm tra.\n'
-             '- Đơn phải Hoàn thành, gói phải đã thanh toán, chưa có hóa đơn Gốc đã ký và không nằm trong lượt xuất khác còn hạn.\n'
              '- Tiền trước thuế và thuế GTGT do hệ thống tự tính từ Tổng tiền.\n'
              '- Kiểm tra xong (sang bước Xuất) thì có 24 giờ để xuất. Dòng chưa xuất sẽ tự chuyển Hết hạn.', '']),
 
@@ -126,7 +126,7 @@ def bulk_screen_list():
              'Ấn "{n} dòng lỗi" / "{n} dòng chưa kiểm tra" → Tích chọn sẵn các dòng đó\n'
              'Checkbox "Chỉ xem dòng lỗi/cảnh báo/chưa kiểm tra"\n'
              'Ghi chú:\n- Còn lỗi hoặc chưa kiểm tra: "Còn dòng lỗi hoặc chưa kiểm tra thì chưa sang được bước Xuất. …"\n'
-             '- Hết lỗi: "Dữ liệu hợp lệ. Ấn Tiếp tục để sang bước Xuất — từ lúc này có 24 giờ để xuất."', ''], hl=True),
+             '- Hết lỗi: "Dữ liệu hợp lệ. Ấn Tiếp tục để sang bước Xuất — từ lúc này có 24 giờ để xuất."', '']),
         row(['17', 'Bảng kiểm tra', 'Table (Editable)', 'N/A',
              'Cột cố định bên trái:\n'
              '- Checkbox: Chọn dòng để thao tác hàng loạt. Checkbox tiêu đề = Chọn tất cả dòng đang hiển thị. Dòng được chọn tô nền xanh nhạt\n'
@@ -140,19 +140,23 @@ def bulk_screen_list():
              '- Vào bước 3 (Ấn Kiểm tra dữ liệu ở bước 2) → Kiểm tra toàn bộ\n'
              '- Sửa 1 ô → Dòng chuyển "Chưa kiểm tra", ẩn lỗi cũ, phải ấn Kiểm tra lại\n'
              'Ô lỗi viền đỏ, ô cảnh báo viền vàng, message hiển thị dưới ô',
-             'Xem Quy tắc kiểm tra xuất hàng loạt'], hl=True),
+             'Xem Quy tắc kiểm tra xuất hàng loạt']),
         row(['18', 'Icon Lấy thông tin (Từng dòng)', 'Icon button', 'N/A',
-             'Tìm đơn/gói theo cột Mã đơn / Mã mua gói, ghi đè toàn bộ cột của dòng bằng thông tin xuất hóa đơn trên đơn/gói (Xem cột "Lấy thông tin từ" ở mục File mẫu), sau đó tự kiểm tra lại dòng\n'
-             'Kết quả hiển thị dưới icon:\n- Thành công: "Đã lấy thông tin từ đơn cứu hộ / gói cứu hộ"\n- Mã trống: "Nhập Mã đơn / Mã mua gói trước"\n- Không tìm thấy: "Không tìm thấy mã trên hệ thống"',
-             'Xem Logic dữ liệu XH-2'], hl=True),
+             'Tìm đơn/gói theo cột Mã đơn / Mã mua gói, ghi đè toàn bộ cột của dòng bằng thông tin xuất hóa đơn trên đơn/gói, sau đó tự kiểm tra lại dòng.\n'
+             'Cách lấy thông tin:\n'
+             '- Đơn cứu hộ → Gọi API suggest thông tin hóa đơn api/v2/rescue-orders/{id} (Lâm làm - Hỏi thêm)\n'
+             '- Gói cứu hộ → Lấy từ bảng invoice của gói (Dữ liệu API xuất hóa đơn gói hiện tại đã ghi)\n'
+             'Chi tiết từng cột: Xem Logic dữ liệu XH-2\n'
+             'Kết quả hiển thị dưới icon:\n- Thành công: "Đã lấy thông tin từ đơn cứu hộ / gói cứu hộ"\n- Mã trống: "Nhập Mã đơn / Mã mua gói trước"\n- Không tìm thấy: "Không tìm thấy mã trên hệ thống"\n- Gói chưa có hóa đơn: "Gói chưa có thông tin xuất hóa đơn, vui lòng nhập tay"',
+             'Xem Logic dữ liệu XH-2']),
         row(['19', 'Icon Kiểm tra dữ liệu (Từng dòng)', 'Icon button', 'N/A',
-             'Kiểm tra dòng theo Quy tắc kiểm tra (Bao gồm trùng mã với các dòng khác trong lượt) → Cập nhật cột Kết quả và lỗi từng ô của dòng đó', ''], hl=True),
+             'Kiểm tra dòng theo Quy tắc kiểm tra (Bao gồm trùng mã với các dòng khác trong lượt)\n→ Cập nhật cột Kết quả và lỗi từng ô của dòng đó', '']),
         row(['20', 'Thanh thao tác hàng loạt', 'Toolbar', 'N/A',
              'Nằm trên bảng. Chưa chọn: "Tích chọn dòng để thao tác hàng loạt", các nút disable. Đã chọn: "Đã chọn {n} dòng", nền xanh nhạt\n'
              'Nút:\n- Lấy thông tin: Lấy thông tin + kiểm tra các dòng đã chọn. Thông báo "Đã lấy thông tin và kiểm tra {thành công}/{tổng} dòng."\n'
              '- Kiểm tra: Kiểm tra các dòng đã chọn. Thông báo "Đã kiểm tra {n} dòng: {a} hợp lệ, {b} lỗi."\n'
              '- Xóa: Xóa các dòng đã chọn khỏi lượt\n- Bỏ chọn\n'
-             '- Kiểm tra tất cả (bên phải): Kiểm tra toàn bộ dòng, không phụ thuộc dòng đang chọn', ''], hl=True),
+             '- Kiểm tra tất cả (bên phải): Kiểm tra toàn bộ dòng, không phụ thuộc dòng đang chọn', '']),
         row(['21', 'Nút Tải file lỗi', 'Button', 'N/A',
              'Tải file {tên file}_loi.xlsx, sheet XuatHoaDon\nGồm toàn bộ dòng của lượt theo đúng cột file mẫu + 2 cột cuối:\n- Kết quả kiểm tra: Lỗi / Cảnh báo / Hợp lệ\n- Chi tiết lỗi: "{Cột}: {message}", mỗi lỗi 1 dòng, cảnh báo có tiền tố [Cảnh báo]\n'
              'File tải về sửa xong có thể tải lại ngay (2 cột cuối được bỏ qua khi đọc)\nDisable khi không có dòng lỗi', '']),
@@ -167,13 +171,13 @@ def bulk_screen_list():
         row(['24', 'Thanh thời hạn', 'Banner', 'N/A',
              'Chờ xuất (xanh dương): "Còn {hh:mm:ss} để xuất · hết hạn lúc {dd/MM/yyyy HH:mm}. Quá hạn, các dòng chưa xuất tự chuyển Hết hạn." Đếm ngược theo giây\n'
              'Hết hạn (đỏ): "Lượt đã hết hạn lúc {…}. Dòng chưa xuất đã chuyển Hết hạn — import lại để xuất."\n'
-             'Hoàn tất (xanh lá): "Lượt đã hoàn tất, không còn dòng chờ xuất."\n'
+             'Hoàn tất (xanh lá): "Lượt đã hoàn tất, không còn dòng chờ xuất hoặc thất bại."\n'
              'Bên phải: Badge số dòng theo trạng thái (Chờ xuất, Đang xuất, Đã xuất, Thất bại, Hết hạn)', 'invoice_bulk_batch.expires_at']),
         row(['25', 'Bảng xuất', 'Table', 'N/A',
              ['Mỗi thông tin 1 cột (Trải phẳng, không gộp 2 dòng trong 1 ô). Cột Checkbox và Thao tác cố định bên trái khi cuộn ngang\nDanh sách cột:',
               mini(['#', 'Cột', 'Mô tả'], [
-                  ['1', 'Checkbox', 'Chỉ chọn được dòng Chờ xuất. Checkbox tiêu đề = Chọn tất cả dòng Chờ xuất'],
-                  ['2', 'Thao tác', '2 icon:\n- Preview (icon mắt, xanh dương): Mở hóa đơn ở tab mới\n  + Chờ xuất / Thất bại / Hết hạn: Gọi phần mềm hóa đơn sinh bản xem trước (PDF) → Mở file ở tab mới\n  + Đã xuất: Mở invoice_link ở tab mới\n- Xuất hóa đơn (icon gửi, xanh lá): Chỉ bật với dòng Chờ xuất → Popup xác nhận'],
+                  ['1', 'Checkbox', 'Chỉ chọn được dòng Chờ xuất và Thất bại. Checkbox tiêu đề = Chọn tất cả dòng Chờ xuất và Thất bại'],
+                  ['2', 'Thao tác', '2 icon:\n- Preview (icon mắt, xanh dương): Mở hóa đơn ở tab mới\n  + Chờ xuất / Thất bại / Hết hạn: Gọi phần mềm hóa đơn sinh bản xem trước (PDF) → Mở file ở tab mới\n  + Đã xuất: Mở invoice_link ở tab mới\n- Xuất hóa đơn (icon gửi, xanh lá): Bật với dòng Chờ xuất, dòng Thất bại (Tooltip "Thử lại") → Popup xác nhận'],
                   ['3', 'Dòng', 'Số dòng trên Excel'],
                   ['4', 'Trạng thái', 'Badge: Chờ xuất / Đang xuất / Đã xuất / Thất bại / Hết hạn'],
                   ['5', 'Mã đơn / Mã mua gói', ''],
@@ -190,9 +194,9 @@ def bulk_screen_list():
                   ['23', 'Ghi chú', 'Đang xuất: "Đang chờ phần mềm hóa đơn ký…"\nThất bại: Lý do\nHết hạn: "Quá 24 giờ chưa xuất"'],
                   ['—', 'Ô không có dữ liệu', 'Hiển thị —'],
               ])],
-             'invoice_bulk_line, invoice'], hl=True),
-        row(['26', 'Nút Xuất đã chọn ({n})', 'Button', 'N/A', 'Disable khi chưa chọn dòng nào hoặc lượt không ở trạng thái Chờ xuất\nẤn → Popup xác nhận', '']),
-        row(['27', 'Nút Xuất tất cả ({n})', 'Button', 'N/A', '{n} = Số dòng Chờ xuất\nDisable khi n = 0\nẤn → Popup xác nhận', '']),
+             'invoice_bulk_line, invoice']),
+        row(['26', 'Nút Xuất đã chọn ({n})', 'Button', 'N/A', 'Xuất các dòng đã chọn (Chờ xuất và Thất bại)\nDisable khi chưa chọn dòng nào hoặc lượt không ở trạng thái Chờ xuất\nẤn → Popup xác nhận', '']),
+        row(['27', 'Nút Xuất tất cả ({n})', 'Button', 'N/A', '{n} = Số dòng Chờ xuất (Không gồm dòng Thất bại)\nDisable khi n = 0\nẤn → Popup xác nhận', '']),
         row(['28', 'Popup Xác nhận xuất hóa đơn', 'Popup', 'N/A',
              'Nội dung:\n- "Xuất {n} hóa đơn Gốc, tổng tiền {tổng} đ."\n- Có dòng ghi đè: "{n} dòng sẽ ghi đè hóa đơn tự động đang lỗi."\n'
              '- "Hóa đơn được gửi sang phần mềm hóa đơn điện tử để ký và phát hành, không hủy được từ màn hình này. Dòng không qua kiểm tra lại sẽ chuyển Thất bại."\n'
@@ -219,13 +223,13 @@ def bulk_template():
                     widths=[40, 190, 120, 280, 560], width=1190)
             + '<h3>Giá trị hệ thống tự tính khi xuất</h3>'
             + table(['Cột invoice', 'Giá trị'], [
-                row(['amount / tax', 'Tính từ Tổng tiền theo thuế suất của dịch vụ: amount = round(total / (1 + thuế suất)), tax = total − amount']),
+                row(['amount / tax', 'Thuế suất 8% cố định:\namount = round(total / 1.08)\ntax = total − amount']),
                 row(['invoice_kind', 'NEW']),
                 row(['serial / invoice_code / secure_id / invoice_link', 'Phần mềm hóa đơn trả về sau khi ký']),
                 row(['invoice_status', 'CREATED khi gửi → SIGNED / FAILED theo kết quả phần mềm hóa đơn']),
                 row(['sequence, source_trans_id', 'Giống Import: Số hóa đơn hiện có của đối tượng + 1, {Mã}C{sequence 2 số}. Ghi đè → Giữ nguyên']),
                 row(['invoice_object_type, customer_name, org_name, tax_code, customer_address, email, phone', 'Theo cột Đối tượng mua, Tên người mua, Tên đơn vị, Mã số thuế, Địa chỉ, Email, SĐT của dòng (Các cột này đã có sẵn trên invoice)']),
-                row(['issued_by / issued_at', 'Người ấn Xuất / Ngày phát hành']),
+                row(['issued_by / created_at', 'Người ấn Xuất / Thời điểm xuất (created_at là Ngày hóa đơn, giống Import)']),
                 row(['source / bulk_batch_id', 'BULK / Lượt xuất tương ứng']),
             ], widths=[300, 760], width=1060))
 
@@ -248,7 +252,7 @@ def bulk_validation():
         ('Mã đơn / Mã mua gói', 'Không tồn tại', E, 'Không tìm thấy mã trên hệ thống'),
         ('Mã đơn / Mã mua gói', 'Mã thuộc loại đối tượng khác cột Loại đối tượng', E, 'Mã này là {Đơn cứu hộ/Gói cứu hộ}, không khớp Loại đối tượng'),
         ('Mã đơn', 'rescue_order_v2.status ≠ COMPLETED', E, 'Đơn đang {trạng thái}, chỉ nhận đơn Hoàn thành'),
-        ('Mã mua gói', 'package_purchase.status không thuộc (1, 3, 4)', E, 'Gói {trạng thái}, chỉ nhận gói đã thanh toán'),
+        ('Mã mua gói', 'package_purchase.status không thuộc (\'1\', \'3\', \'4\', \'6\')', E, 'Gói {trạng thái}, chỉ nhận gói đã thanh toán'),
         ('Mã đơn / Mã mua gói', 'Đối tượng đã có hóa đơn Gốc SIGNED / ADJUSTED', E, 'Đã có hóa đơn Gốc đã ký ({ký hiệu} · {số})'),
         ('Mã đơn / Mã mua gói', 'Đang nằm ở dòng READY / ISSUING của lượt xuất khác chưa hết hạn', E, 'Đang chờ xuất ở lượt {Mã lượt} (hết hạn {dd/MM/yyyy HH:mm})'),
         ('Mã đơn / Mã mua gói', 'Đối tượng có hóa đơn FAILED / DRAFT / CREATED\n→ Khi xuất ghi đè hóa đơn đó (UPDATE), không thêm mới', W, 'Sẽ ghi đè hóa đơn #{invoice_id} đang {trạng thái}'),
@@ -295,7 +299,7 @@ create table invoice_bulk_line (
     excel_row           int not null,
     raw_values          jsonb not null,         -- 11 cột như trên file (đã sửa trên màn hình)
     rescue_order_v2_id  bigint,
-    package_purchase_id bigint,
+    purchase_id bigint,
     action              varchar(10),            -- INSERT / UPDATE
     update_invoice_id   bigint,                 -- Hóa đơn lỗi sẽ ghi đè
     status              varchar(20) not null,   -- PENDING / READY / ISSUING / ISSUED / FAILED / EXPIRED
@@ -307,32 +311,26 @@ create table invoice_bulk_line (
 
 -- 1 đơn/gói chỉ được giữ chỗ ở 1 lượt còn hạn
 create unique index uq_bulk_line_rescue on invoice_bulk_line (rescue_order_v2_id)
-    where status in ('READY', 'ISSUING');
-create unique index uq_bulk_line_package on invoice_bulk_line (package_purchase_id)
-    where status in ('READY', 'ISSUING');
+    where status in ('READY', 'ISSUING', 'FAILED');
+create unique index uq_bulk_line_package on invoice_bulk_line (purchase_id)
+    where status in ('READY', 'ISSUING', 'FAILED');
 
 -- Truy vết hóa đơn sinh từ lượt xuất
 alter table invoice add column if not exists bulk_batch_id bigint;  -- source = 'BULK'
 """
 
 SQL_FETCH = """
--- Đơn cứu hộ: Thông tin xuất hóa đơn khách nhập trên đơn
-select ro2.rescue_order_v2_id, ro2.rescue_order_code as code, ro2.status,
-       ro2.invoice_object_type,                       -- INDIVIDUAL / CORPORATE
-       coalesce(ro2.invoice_name, ro2.rescuer_name) as customer_name,
-       ro2.invoice_tax_code as tax_code, ro2.invoice_address as address,
-       ro2.invoice_email as email, coalesce(ro2.invoice_phone, ro2.rescuer_phone) as phone,
-       rop.total_amount                                -- Số tiền phải thu
-from rescue_order_v2 ro2
-left join rescue_order_payment rop on rop.rescue_order_v2_id = ro2.rescue_order_v2_id
-where ro2.rescue_order_code = any(:codes);
-
--- Gói cứu hộ: Thông tin chủ gói / người mua
+-- Gói cứu hộ: Hóa đơn gần nhất của gói (Do API xuất hóa đơn gói hiện tại ghi)
 select pp.purchase_id, pp.purchase_code as code, pp.status,
-       pp.owner_name as customer_name, pp.owner_phone as phone, pp.owner_address as address,
-       pp.corporate_customer_id,                       -- Có → Doanh nghiệp, lấy tên + MST theo doanh nghiệp
-       pp.total_amount
+       i.invoice_object_type, i.customer_name, i.org_name, i.tax_code,
+       i.customer_address, i.email, i.phone, i.total_amount, i.payment_method
 from package_purchase pp
+left join lateral (
+    select * from invoice i
+    where i.purchase_id = pp.purchase_id
+    order by i.invoice_id desc
+    limit 1
+) i on true
 where pp.purchase_code = any(:codes);
 """
 
@@ -340,7 +338,7 @@ SQL_EXPIRE = """
 -- Job chạy mỗi 5 phút
 update invoice_bulk_line l set status = 'EXPIRED'
 from invoice_bulk_batch b
-where l.batch_id = b.id and l.status = 'READY' and b.expires_at < now();
+where l.batch_id = b.id and l.status in ('READY', 'FAILED') and b.expires_at < now();
 
 update invoice_bulk_batch b set status = 'EXPIRED'
 where b.status = 'READY' and b.expires_at < now()
@@ -352,25 +350,40 @@ def bulk_data_logic():
     return '<h2>Logic dữ liệu xuất hàng loạt</h2>' + table(['#', 'Hạng mục', 'Bảng / Nguồn', 'Logic'], [
         group('Cấu trúc dữ liệu', 4),
         row(['XH-0', 'Bổ sung DB', 'invoice_bulk_batch, invoice_bulk_line, invoice',
-             ['2 bảng lưu lượt xuất và từng dòng\nUnique index giữ chỗ: 1 đơn/gói chỉ ở 1 dòng READY / ISSUING\ninvoice bổ sung bulk_batch_id, source thêm giá trị BULK',
+             ['2 bảng lưu lượt xuất và từng dòng\nUnique index giữ chỗ: 1 đơn/gói chỉ ở 1 dòng READY / ISSUING / FAILED (Dòng Thất bại giữ chỗ để thử lại)\ninvoice bổ sung bulk_batch_id, source thêm giá trị BULK',
               code('sql', SQL_DDL)]]),
         group('Bước 1 – 3', 4),
         row(['XH-1', 'Tạo lượt', 'invoice_bulk_batch, invoice_bulk_line',
              'Đọc file thành công → Tạo batch (status CHECKING, step 2) + toàn bộ dòng (status PENDING, raw_values)\n'
              'batch_code = XHD{yyMMdd}-{số thứ tự lượt trong ngày, 3 số}\n'
              'Chọn file khác / Tải lại file đã sửa → Xóa dòng cũ, thêm dòng mới, giữ batch, step = 2']),
-        row(['XH-2', 'Lấy thông tin', 'rescue_order_v2, package_purchase',
-             ['Theo mã trên dòng, trả về 11 cột để FE ghi đè lên dòng\nLấy thông tin dòng lỗi: Gọi 1 lần cho danh sách mã', code('sql', SQL_FETCH)]]),
+        row(['XH-2', 'Lấy thông tin', 'API api/v2/rescue-orders/{id}, package_purchase, invoice',
+             ['Theo mã trên dòng, trả về 11 cột để FE ghi đè lên dòng\nLấy thông tin nhiều dòng: Gọi 1 lần cho danh sách mã\n'
+              'Đơn cứu hộ: Gọi API suggest thông tin hóa đơn api/v2/rescue-orders/{id} (Lâm làm - Hỏi thêm field trả về)\n'
+              'Gói cứu hộ: Lấy hóa đơn gần nhất của gói trên bảng invoice. Gói chưa có hóa đơn → Báo "Gói chưa có thông tin xuất hóa đơn, vui lòng nhập tay"',
+              mini(['Cột Excel', 'Đơn cứu hộ (API)', 'Gói cứu hộ (invoice)'], [
+                  ['Loại đối tượng', 'Đơn cứu hộ', 'Gói cứu hộ'],
+                  ['Đối tượng mua', 'Theo API', 'invoice_object_type\nTrống → Có tax_code là Doanh nghiệp, không có là Cá nhân'],
+                  ['Tên người mua', 'Theo API', 'customer_name'],
+                  ['Tên đơn vị', 'Theo API', 'org_name'],
+                  ['Mã số thuế', 'Theo API', 'tax_code'],
+                  ['Địa chỉ', 'Theo API', 'customer_address'],
+                  ['Số điện thoại', 'Theo API', 'phone'],
+                  ['Email nhận hóa đơn', 'Theo API', 'email'],
+                  ['Tổng tiền thanh toán', 'Theo API', 'total_amount'],
+                  ['Hình thức thanh toán', 'Theo API', 'payment_method'],
+              ]),
+              code('sql', SQL_FETCH)]]),
         row(['XH-3', 'Kiểm tra xong (Tiếp tục)', 'invoice_bulk_batch, invoice_bulk_line',
              'BE kiểm tra lại toàn bộ dòng (Không tin kết quả FE). Còn lỗi → Trả danh sách lỗi, không đổi trạng thái\n'
              'Đạt → Trong 1 transaction:\n'
-             '- Cập nhật từng dòng: raw_values, rescue_order_v2_id / package_purchase_id, action, update_invoice_id, status = READY\n'
+             '- Cập nhật từng dòng: raw_values, rescue_order_v2_id / purchase_id, action, update_invoice_id, status = READY\n'
              '- Batch: step = 4, status = READY, checked_at = now(), expires_at = now() + interval \'24 hours\'\n'
              'Vi phạm unique index giữ chỗ (Lượt khác vừa giữ cùng mã) → Rollback, trả lỗi "Đang chờ xuất ở lượt …" cho dòng đó']),
         group('Bước 4', 4),
         row(['XH-4', 'Xuất hóa đơn', 'invoice, invoice_bulk_line',
              'Chặn nếu now() > expires_at → "Lượt xuất đã hết hạn, không thể xuất."\n'
-             'Với từng dòng được chọn có status = READY:\n'
+             'Với từng dòng được chọn có status in (READY, FAILED):\n'
              '1. Kiểm tra lại theo Quy tắc kiểm tra (Đối chiếu hệ thống) với invoice hiện tại. Không đạt → status = FAILED, message\n'
              '2. Đạt:\n- action = INSERT → Insert invoice (invoice_status = CREATED, invoice_kind = NEW, source = BULK, bulk_batch_id, amount / tax tự tính, thông tin người mua)\n'
              '- action = UPDATE → Update hóa đơn update_invoice_id về CREATED với thông tin mới (Giữ invoice_id, sequence, source_trans_id)\n'
@@ -378,22 +391,22 @@ def bulk_data_logic():
              '3. Gọi service xuất hóa đơn điện tử hiện có (Giống xuất hóa đơn cho khách hàng), gửi kèm Mã số thuế, Địa chỉ, Email, SĐT\n'
              '4. Kết quả:\n- Ký thành công → invoice SIGNED + serial, invoice_code, secure_id, invoice_link; dòng ISSUED, issued_at, issued_by\n'
              '- Lỗi → invoice FAILED; dòng FAILED, message = lỗi phần mềm hóa đơn\n'
-             'Dòng FAILED không xuất lại trong lượt. Mã được giải phóng (Không còn READY) nên có thể đưa vào lượt mới']),
+             'Thử lại dòng FAILED: Chạy lại từ bước 1. Dòng đã có invoice_id (Lỗi phần mềm hóa đơn) → Ghi đè hóa đơn đó (action = UPDATE, update_invoice_id = invoice_id)']),
         row(['XH-5', 'Trạng thái lượt', 'invoice_bulk_batch',
-             'Sau mỗi lần xuất / nhận kết quả:\n- Không còn dòng READY / ISSUING → DONE\n- Còn → READY']),
+             'Sau mỗi lần xuất / nhận kết quả:\n- Không còn dòng READY / ISSUING / FAILED → DONE\n- Còn → READY']),
         row(['XH-6', 'Hết hạn', 'invoice_bulk_batch, invoice_bulk_line',
-             ['Job định kỳ chuyển dòng READY quá hạn → EXPIRED và batch → EXPIRED\nDòng ISSUING không bị hết hạn (Đã gửi đi, chờ kết quả)\n'
+             ['Job định kỳ chuyển dòng READY / FAILED quá hạn → EXPIRED và batch → EXPIRED\nDòng ISSUING không bị hết hạn (Đã gửi đi, chờ kết quả)\n'
               'FE và BE vẫn tự so sánh expires_at với thời gian hiện tại, không phụ thuộc job đã chạy hay chưa', code('sql', SQL_EXPIRE)]]),
     ], widths=[50, 180, 260, 900], width=1390)
 
 
 def bulk_open_points():
     return [
-        row(['6', 'Thông tin xuất hóa đơn cho nút "Lấy thông tin"', 'Đơn cứu hộ: Dùng các cột invoice_* có sẵn trên rescue_order_v2, tiền lấy rescue_order_payment.total_amount\nGói cứu hộ: Chưa có cột thông tin xuất hóa đơn riêng → Đề xuất lấy owner_name / owner_phone / owner_address, gói doanh nghiệp lấy theo corporate_customer_id. Cần chốt Tên đơn vị, MST, Email của gói lấy từ đâu'], hl=True),
-        row(['7', 'Thuế suất khi xuất hàng loạt', 'Lấy theo cấu hình thuế suất của dịch vụ / gói (Design đang mock 8%)'], hl=True),
-        row(['8', 'Cách gọi phần mềm hóa đơn khi xuất nhiều dòng', 'Gửi bất đồng bộ qua queue, mỗi dòng 1 hóa đơn. Cần dev xác nhận giới hạn số dòng mỗi lần xuất và rate limit của MISA'], hl=True),
-        row(['9', 'Mốc tính 24 giờ', 'Tính từ lúc ấn Tiếp tục ở bước Kiểm tra (Không tính từ lúc tải file). Dòng Đang xuất không bị hết hạn'], hl=True),
-        row(['10', 'Dòng Thất bại khi xuất', 'Không cho xuất lại trong cùng lượt, import lại ở lượt mới (Mã đã được giải phóng)'], hl=True),
+        row(['6', 'Thông tin xuất hóa đơn cho nút "Lấy thông tin"', 'Đơn cứu hộ: Dùng các cột invoice_* có sẵn trên rescue_order_v2, tiền lấy rescue_order_payment.total_amount\nGói cứu hộ: Chưa có cột thông tin xuất hóa đơn riêng → Đề xuất lấy owner_name / owner_phone / owner_address, gói doanh nghiệp lấy theo corporate_customer_id. Cần chốt Tên đơn vị, MST, Email của gói lấy từ đâu', 'Gói cứu hộ: Dùng dữ liệu bảng invoice\nĐơn cứu hộ: Gọi vào api này để lấy api/v2/rescue-orders/{id}']),
+        row(['7', 'Thuế suất khi xuất hàng loạt', 'Lấy theo cấu hình thuế suất của dịch vụ / gói (Design đang mock 8%)', 'Lấy bằng 8%']),
+        row(['8', 'Cách gọi phần mềm hóa đơn khi xuất nhiều dòng', 'Gửi bất đồng bộ qua queue, mỗi dòng 1 hóa đơn. Cần dev xác nhận giới hạn số dòng mỗi lần xuất và rate limit của MISA', 'Dev tự đề xuất phương án']),
+        row(['9', 'Mốc tính 24 giờ', 'Tính từ lúc ấn Tiếp tục ở bước Kiểm tra (Không tính từ lúc tải file). Dòng Đang xuất không bị hết hạn', 'OK']),
+        row(['10', 'Dòng Thất bại khi xuất', 'Không cho xuất lại trong cùng lượt, import lại ở lượt mới (Mã đã được giải phóng)', 'Có cho thử lại nhé.']),
     ]
 
 

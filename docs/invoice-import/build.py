@@ -26,7 +26,7 @@ DEMO_FILE = 'demo_import_hoa_don_50.xlsx'
 SCREEN_HEAD = ['#', 'Field name', 'Component', 'Mandatory', 'Description', 'Data']
 SCREEN_W = [45, 160, 120, 100, 760, 240]
 N = 6
-TOOLBAR_GROUP = 'Thanh công cụ (1 hàng, bố cục giống màn Duyệt đề nghị thanh toán, không có khung Tra cứu)'
+TOOLBAR_GROUP = 'Thanh công cụ'
 
 
 def attach(name):
@@ -45,9 +45,9 @@ def reference():
         row(['File mẫu import', Raw(f'<p>{attach(TEMPLATE_FILE)}</p>')]),
         row(['File demo 50 dòng', Raw(f'<p>{attach(DEMO_FILE)}</p>'
                                       '<p>45 dòng hợp lệ (1 dòng ghi đè hóa đơn lỗi, 1 dòng Điều chỉnh), 5 dòng lỗi</p>')]),
-        row(['File mẫu xuất hàng loạt', Raw(f'<p>{attach(bulk.BULK_TEMPLATE_FILE)}</p>')], hl=True),
+        row(['File mẫu xuất hàng loạt', Raw(f'<p>{attach(bulk.BULK_TEMPLATE_FILE)}</p>')]),
         row(['File demo xuất hàng loạt', Raw(f'<p>{attach(bulk.BULK_DEMO_FILE)}</p>'
-                                              '<p>26 dòng: 17 hợp lệ (1 ghi đè, 1 lệch tiền), 9 lỗi (6 lỗi sửa được bằng Lấy thông tin)</p>')], hl=True),
+                                              '<p>26 dòng: 17 hợp lệ (1 ghi đè, 1 lệch tiền), 9 lỗi (6 lỗi sửa được bằng Lấy thông tin)</p>')]),
         row(['Xuất hóa đơn tự động', Raw(f'<p>{page_link("3.2 Xuất hóa đơn (Ecom)")}</p>'
                                          f'<p>{page_link("g. Xuất hóa đơn (Khách hàng)")}</p>')]),
     ], widths=[200, 560], width=760)
@@ -55,33 +55,34 @@ def reference():
 
 def overview():
     return '<h1>Tổng quan</h1>' + table(['Hạng mục', 'Mô tả'], [
-        row(['Tính năng', 'Màn hình gồm 3 tab:\n- Tab Import: Import hóa đơn đã xuất (Mục 1)\n- Tab Xuất hàng loạt: Xuất hóa đơn hàng loạt (Mục 2)\n- Tab Hóa đơn: Danh sách hóa đơn (Mục 3)'], hl=True),
+        row(['Tính năng', 'Màn hình gồm 3 tab:\n- Tab Import: Import hóa đơn đã xuất (Mục 1)\n- Tab Xuất hàng loạt: Xuất hóa đơn hàng loạt (Mục 2)\n- Tab Hóa đơn: Danh sách hóa đơn (Mục 3)']),
         row(['Import hóa đơn đã xuất',
              'Cho phép kế toán import hàng loạt hóa đơn đã xuất trên phần mềm bên thứ 3 (MISA meInvoice, ...) vào bảng invoice bằng file Excel theo mẫu.\n'
              'Bổ sung cho luồng xuất hóa đơn tự động: Dùng khi hóa đơn được xuất ngoài hệ thống hoặc hóa đơn tự động bị lỗi.']),
         row(['Xuất hóa đơn hàng loạt',
              'Import danh sách Đơn cứu hộ / Gói cứu hộ cần xuất hóa đơn Gốc → Kiểm tra → Hệ thống gửi phần mềm hóa đơn điện tử để ký và phát hành.\n'
-             'Chi tiết: Mục 2'], hl=True),
+             'Chi tiết: Mục 2']),
         row(['Danh sách hóa đơn',
              'Tra cứu toàn bộ hóa đơn đã có số của Đơn cứu hộ / Gói cứu hộ, theo nguồn: Tự động / Import / Xuất hàng loạt.\n'
-             'Chi tiết: Mục 3'], hl=True),
+             'Chi tiết: Mục 3']),
         row(['Đối tượng gắn hóa đơn',
              'Mỗi dòng Excel = 1 bản ghi invoice, gắn với đúng 1 trong 2 đối tượng:\n'
-             '- Đơn cứu hộ (rescue_order_v2): Mã đơn dạng RS1…, đơn phải COMPLETED → Lưu invoice.rescue_order_v2_id\n'
-             '- Gói cứu hộ (package_purchase): Mã mua gói (purchase_code), gói phải đã thanh toán → Lưu invoice.package_purchase_id']),
+             '- Đơn cứu hộ (rescue_order_v2): Mã đơn dạng RS1… → Lưu invoice.rescue_order_v2_id\n'
+             '- Gói cứu hộ (package_purchase): Mã mua gói (purchase_code), gói phải đã thanh toán → Lưu invoice.purchase_id']),
         row(['Loại hóa đơn',
              '- Gốc (NEW)\n- Điều chỉnh (ADJUST): Cho phép số tiền âm (Điều chỉnh giảm)\n- Thay thế (REPLACE)\n'
-             'Xuất hóa đơn hàng loạt chỉ xuất hóa đơn Gốc'], hl=True),
+             'Xuất hóa đơn hàng loạt chỉ xuất hóa đơn Gốc']),
         row(['Người dùng', 'Kế toán, Admin']),
-        row(['Menu', 'Quản lý thanh toán → Import & xuất hóa đơn\nTab: Import / Xuất hàng loạt / Hóa đơn'], hl=True),
+        row(['Menu', 'Quản lý thanh toán → Import & xuất hóa đơn\nTab: Import / Xuất hàng loạt / Hóa đơn']),
     ], widths=[200, 760], width=960)
 
 
 def permission():
     return '<h1>Permission</h1>' + table(['#', 'Vai trò', 'Quyền', 'Dữ liệu'], [
-        row(['1', 'RSA_ADMIN', 'Xem / Import / Xuất hóa đơn hàng loạt', 'Toàn bộ dữ liệu'], hl=True),
-        row(['2', 'RSA_KT', 'Xem / Import / Xuất hóa đơn hàng loạt', 'Toàn bộ dữ liệu'], hl=True),
-        row(['3', 'Vai trò khác', 'Không hiển thị menu', '']),
+        row(['1', 'RSA_ADMIN', 'Xem / Import / Xuất hóa đơn hàng loạt', 'Toàn bộ dữ liệu']),
+        row(['2', 'RSA_KT', 'Xem / Import / Xuất hóa đơn hàng loạt', 'Toàn bộ dữ liệu']),
+        row(['3', 'RSA_DOISOAT', 'Xem / Import / Xuất hóa đơn hàng loạt', 'Toàn bộ dữ liệu']),
+        row(['4', 'Vai trò khác', 'Không hiển thị menu', '']),
     ], widths=[40, 150, 360, 300], width=850)
 
 
@@ -100,13 +101,13 @@ def screen_list():
     rows = [
         group(TOOLBAR_GROUP, N),
         row(['1', 'Tìm kiếm nhanh', 'Select + Text', 'N', 'Chọn trường: Mã import (Mặc định) / Tên file\nPlaceholder: "Tìm kiếm theo {trường}"\nĐổi trường → Xóa giá trị đang nhập\nCách tìm kiếm: Tìm kiếm tương tự, áp dụng khi ấn Tìm kiếm hoặc Enter',
-             'invoice_import_batch.import_code / file_name'], hl=True),
+             'invoice_import_batch.import_code / file_name']),
         row(['2', 'Trạng thái', 'Select', 'N', 'Giá trị:\n- Tất cả trạng thái (Mặc định)\n- Thành công: Toàn bộ dòng ghi thành công\n- Một phần: Có dòng thành công và có dòng lỗi\n- Thất bại: Không có dòng nào thành công\nChọn → Lọc ngay',
-             'invoice_import_batch.status (SUCCESS / PARTIAL / FAILED)'], hl=True),
-        row(['3', 'Nút Tìm kiếm', 'Button', 'N/A', 'Áp dụng giá trị tìm kiếm nhanh', ''], hl=True),
-        row(['4', 'Nút Xóa lọc', 'Button', 'N/A', 'Đưa ô tìm kiếm và bộ lọc về mặc định\nDisable khi chưa có điều kiện nào', ''], hl=True),
-        row(['5', 'Nút Import hóa đơn', 'Button', 'N/A', 'Ấn → Mở màn Tải file hóa đơn', ''], hl=True),
-        row(['6', 'Nút Tải file mẫu', 'Button', 'N/A', f'Ấn → Tải file mẫu {TEMPLATE_FILE}', ''], hl=True),
+             'invoice_import_batch.status (SUCCESS / PARTIAL / FAILED)']),
+        row(['3', 'Nút Tìm kiếm', 'Button', 'N/A', 'Áp dụng giá trị tìm kiếm nhanh', '']),
+        row(['4', 'Nút Xóa lọc', 'Button', 'N/A', 'Đưa ô tìm kiếm và bộ lọc về mặc định\nDisable khi chưa có điều kiện nào', '']),
+        row(['5', 'Nút Import hóa đơn', 'Button', 'N/A', 'Ấn → Mở màn Tải file hóa đơn', '']),
+        row(['6', 'Nút Tải file mẫu', 'Button', 'N/A', f'Ấn → Tải file mẫu {TEMPLATE_FILE}', '']),
         group('Danh sách lượt import', N),
         row(['7', 'Danh sách lượt import', 'Table', 'N/A',
              ['Sắp xếp: Ngày tạo giảm dần\nThao tác: Ấn icon Xem hoặc Mã import → Mở Chi tiết lượt import\nDanh sách cột:',
@@ -136,11 +137,28 @@ def screen_list():
              'Đọc thành công → Chuyển sang màn Kiểm tra dữ liệu hóa đơn', '']),
         row(['9', 'Nút Tải file mẫu', 'Button', 'N/A', f'Ấn → Tải file mẫu {TEMPLATE_FILE}', '']),
         row(['10', 'Quy tắc kiểm tra chính', 'Label', 'N/A',
-             '- Đơn cứu hộ phải ở trạng thái Hoàn thành; Gói cứu hộ phải đã thanh toán.\n'
-             '- Mỗi đơn/gói chỉ có 1 hóa đơn Gốc đã ký. Nếu hóa đơn tự động đang lỗi/chưa ký, dòng import sẽ ghi đè hóa đơn đó.\n'
-             '- Ký hiệu + Số hóa đơn không được trùng trong file và trên hệ thống.\n'
-             '- Tổng tiền = Tiền trước thuế + Thuế (lệch tối đa 1 đ). Lệch với số tiền phải thu chỉ cảnh báo.\n'
-             '- Điều chỉnh/Thay thế phải ghi Số hóa đơn gốc đã ký của cùng đơn/gói.', '']),
+             ['Hiển thị 3 dòng tóm tắt quy tắc. Điều kiện dữ liệu tương ứng:\n'
+              ':x = Giá trị cột trên dòng Excel\n'
+              '"Cùng đối tượng" = invoice.rescue_order_v2_id = :rescue_order_v2_id (Đơn cứu hộ) hoặc invoice.purchase_id = :purchase_id (Gói cứu hộ)',
+              mini(['#', 'Nội dung hiển thị', 'Điều kiện (Data)', 'Kết quả'], [
+                  ['1', 'Mỗi đơn/gói chỉ có 1 hóa đơn Gốc đã ký. Nếu hóa đơn tự động đang lỗi/chưa ký, dòng import sẽ ghi đè hóa đơn đó.',
+                   'Áp dụng khi :invoice_kind = \'NEW\'\n'
+                   '- Tồn tại invoice cùng đối tượng, invoice_kind = \'NEW\' and invoice_status in (\'SIGNED\', \'ADJUSTED\')\n'
+                   '- Không thỏa điều kiện trên và tồn tại invoice cùng đối tượng, invoice_status in (\'FAILED\', \'DRAFT\', \'CREATED\')\n'
+                   '- Trong file có từ 2 dòng :invoice_kind = \'NEW\' cùng :object_code',
+                   '- Lỗi\n- Cảnh báo, action = UPDATE theo invoice_id đó\n- Lỗi ở dòng sau'],
+                  ['2', 'Tổng tiền = Tiền trước thuế + Thuế. Lệch với số tiền phải thu chỉ cảnh báo.',
+                   '- abs(:amount + :tax − :total_amount) > 1\n'
+                   '- :invoice_kind = \'NEW\' and Số tiền phải thu > 0 and abs(:total_amount − Số tiền phải thu) > 1\n'
+                   'Số tiền phải thu:\n- Đơn cứu hộ: rescue_order_payment.total_amount\n- Gói cứu hộ: package_purchase.total_amount',
+                   '- Lỗi\n- Cảnh báo'],
+                  ['3', 'Điều chỉnh/Thay thế phải ghi Số hóa đơn gốc đã ký của cùng đơn/gói.',
+                   'Áp dụng khi :invoice_kind in (\'ADJUST\', \'REPLACE\')\n'
+                   '- :original_invoice_code trống\n'
+                   '- Không tồn tại invoice cùng đối tượng, invoice_code = :original_invoice_code and invoice_status in (\'SIGNED\', \'ADJUSTED\')',
+                   '- Lỗi\n- Lỗi'],
+              ])],
+             'Xem Logic dữ liệu IM-1']),
 
         group('Kiểm tra dữ liệu hóa đơn', N),
         row(['11', 'Tổng hợp kết quả', 'Label', 'N/A',
@@ -218,11 +236,8 @@ def validation_section():
         ('Loại đối tượng', 'Khác Đơn cứu hộ / Gói cứu hộ', E, 'Chỉ nhận "Đơn cứu hộ" hoặc "Gói cứu hộ"'),
         ('Loại hóa đơn', 'Khác Gốc / Điều chỉnh / Thay thế', E, 'Chỉ nhận Gốc / Điều chỉnh / Thay thế'),
         ('Đối tượng mua', 'Khác Cá nhân / Doanh nghiệp', E, 'Chỉ nhận "Cá nhân" hoặc "Doanh nghiệp"'),
-        ('Ký hiệu hóa đơn', 'Không đúng dạng 1 số + 1 chữ + 2 số + 3 chữ (VD: 1C26TAA)', E, 'Sai định dạng ký hiệu (VD: 1C26TAA)'),
         ('Số hóa đơn', 'Không phải chữ số hoặc quá 8 số\nHợp lệ → Tự thêm số 0 đằng trước cho đủ 8 số', E, 'Chỉ gồm chữ số, tối đa 8 số'),
         ('Ngày hóa đơn', 'Không đúng dd/MM/yyyy', E, 'Sai định dạng dd/MM/yyyy'),
-        ('Ngày hóa đơn', 'Sau ngày import', E, 'Ngày hóa đơn không được sau hôm nay'),
-        ('Link tra cứu', 'Không bắt đầu bằng http:// hoặc https://', E, 'Link phải bắt đầu bằng http(s)://'),
         ('Tên đơn vị', 'Đối tượng mua = Doanh nghiệp và bỏ trống', E, 'Bắt buộc với Doanh nghiệp'),
         ('Tiền trước thuế, Thuế, Tổng tiền', 'Không phải số', E, 'Phải là số'),
         ('Tiền trước thuế, Thuế, Tổng tiền', 'Số âm và Loại hóa đơn khác Điều chỉnh', E, 'Không được âm (chỉ HĐ Điều chỉnh)'),
@@ -230,10 +245,8 @@ def validation_section():
         group('Đối chiếu hệ thống', 5),
         ('Mã đơn / Mã mua gói', 'Không tồn tại', E, 'Không tìm thấy mã trên hệ thống'),
         ('Mã đơn / Mã mua gói', 'Mã thuộc loại đối tượng khác với cột Loại đối tượng', E, 'Mã này là {Đơn cứu hộ/Gói cứu hộ}, không khớp Loại đối tượng'),
-        ('Mã đơn', 'rescue_order_v2.status ≠ COMPLETED', E, 'Đơn đang {trạng thái}, chỉ nhận đơn Hoàn thành'),
-        ('Mã mua gói', 'package_purchase.status không thuộc (1 ACTIVE, 3 EXPIRING_SOON, 4 EXPIRED)', E, 'Gói {trạng thái}, chỉ nhận gói đã thanh toán'),
-        ('Số hóa đơn', 'Ký hiệu + Số hóa đơn đã tồn tại trong invoice', E, 'Ký hiệu + số đã tồn tại trên hệ thống ({mã đối tượng})'),
-        ('Loại hóa đơn', 'Gốc, đối tượng đã có hóa đơn Gốc SIGNED', E, 'Đối tượng đã có hóa đơn gốc đã ký — dùng Điều chỉnh/Thay thế'),
+        ('Mã mua gói', 'package_purchase.status không thuộc (\'1\' ACTIVE, \'3\' EXPIRING_SOON, \'4\' EXPIRED, \'6\' PENDING_PAYMENT_TIC)', E, 'Gói {trạng thái}, chỉ nhận gói đã thanh toán'),
+        ('Loại hóa đơn', 'Gốc, đối tượng đã có hóa đơn Gốc SIGNED / ADJUSTED', E, 'Đối tượng đã có hóa đơn gốc đã ký — dùng Điều chỉnh/Thay thế'),
         ('Mã đơn / Mã mua gói', 'Gốc, đối tượng có hóa đơn FAILED / DRAFT / CREATED\n→ Ghi đè hóa đơn đó (UPDATE), không thêm mới', W, 'Sẽ ghi đè hóa đơn #{invoice_id} đang {trạng thái}'),
         ('Số hóa đơn gốc', 'Điều chỉnh / Thay thế và bỏ trống', E, 'Bắt buộc với Điều chỉnh/Thay thế'),
         ('Số hóa đơn gốc', 'Không phải hóa đơn SIGNED / ADJUSTED của cùng đối tượng', E, 'Không phải hóa đơn đã ký của đơn/gói này'),
@@ -264,7 +277,6 @@ def validation_section():
 # ----------------------------------------------------------------- Logic dữ liệu
 SQL_DDL = """
 -- Cột bổ sung trên invoice
-alter table invoice add column if not exists issued_at date;               -- Ngày hóa đơn
 alter table invoice add column if not exists source varchar(20) default 'AUTO'; -- AUTO / IMPORT
 alter table invoice add column if not exists import_batch_id bigint;       -- Lượt import tạo / ghi đè hóa đơn
 
@@ -298,49 +310,49 @@ create table invoice_import_line (
 
 SQL_TARGET = """
 -- Đơn cứu hộ
-select ro2.id, ro2.rescue_order_code as code, ro2.status, ro2.rescuer_name as customer_name
+select ro2.rescue_order_v2_id, ro2.rescue_order_code as code, ro2.status, ro2.rescuer_name as customer_name,
+       rop.total_amount                                -- Số tiền phải thu
 from rescue_order_v2 ro2
+left join rescue_order_payment rop on rop.rescue_order_v2_id = ro2.rescue_order_v2_id
 where ro2.rescue_order_code = any(:codes);
 
 -- Gói cứu hộ
--- Đã thanh toán: status in (1 ACTIVE, 3 EXPIRING_SOON, 4 EXPIRED)
--- Chưa thanh toán: 2 PENDING_PAYMENT, 5 PAYMENT_FAILED, 6 PENDING_PAYMENT_TIC; Hủy: 0
+-- Đã thanh toán: status in ('1' ACTIVE, '3' EXPIRING_SOON, '4' EXPIRED, '6' PENDING_PAYMENT_TIC)
+-- Chưa thanh toán: '2' PENDING_PAYMENT, '5' PAYMENT_FAILED; Hủy: '0'
 -- Tên khách: Lấy theo customer người mua gói
-select pp.purchase_id as id, pp.purchase_code as code, pp.status
+select pp.purchase_id, pp.purchase_code as code, pp.status,
+       pp.total_amount                                 -- Số tiền phải thu
 from package_purchase pp
 where pp.purchase_code = any(:codes);
 
 -- Hóa đơn hiện có của các đối tượng trong file
-select i.invoice_id, i.rescue_order_v2_id, i.package_purchase_id, i.invoice_kind,
+select i.invoice_id, i.rescue_order_v2_id, i.purchase_id, i.invoice_kind,
        i.invoice_status, i.serial, i.invoice_code, i.sequence
 from invoice i
-where i.rescue_order_v2_id = any(:rescue_ids) or i.package_purchase_id = any(:package_ids);
+where i.rescue_order_v2_id = any(:rescue_ids) or i.purchase_id = any(:package_ids);
 
--- Trùng ký hiệu + số trên hệ thống
-select serial, invoice_code from invoice
-where (serial, invoice_code) in (select unnest(:serials), unnest(:codes));
 """
 
 SQL_INSERT = """
 insert into invoice (
     invoice_code, invoice_link, invoice_status, customer_name, org_name,
     amount, tax, total_amount, created_at, created_by,
-    rescue_order_v2_id, package_purchase_id, version, invoice_kind,
+    rescue_order_v2_id, purchase_id, version, invoice_kind,
     source_trans_id, sequence, serial, secure_id, payment_method,
-    invoice_object_type, issued_by, issued_at, source, import_batch_id
+    invoice_object_type, issued_by, source, import_batch_id
 ) values (
     :invoice_code, coalesce(:invoice_link, 'https://www.meinvoice.vn/tra-cuu/?sc=' || :secure_id), 'SIGNED',
     :customer_name, coalesce(:org_name, :customer_name),
-    :amount, :tax, :total_amount, now(), :username,
-    :rescue_order_v2_id, :package_purchase_id, 1, :invoice_kind,
+    :amount, :tax, :total_amount, :invoice_date, :username,      -- created_at = Ngày hóa đơn
+    :rescue_order_v2_id, :purchase_id, 1, :invoice_kind,
     :object_code || 'C' || lpad(:sequence::text, 2, '0'), :sequence, :serial, :secure_id, :payment_method,
-    :invoice_object_type, coalesce(:issued_by, :username), :issued_at, 'IMPORT', :batch_id
+    :invoice_object_type, coalesce(:issued_by, :username), 'IMPORT', :batch_id
 );
 -- :sequence = (select count(*) from invoice where <cùng đối tượng>) + 1
 """
 
 SQL_UPDATE = """
--- Ghi đè hóa đơn tự động đang lỗi / chưa ký (giữ nguyên invoice_id, sequence, source_trans_id, created_at)
+-- Ghi đè hóa đơn tự động đang lỗi / chưa ký (giữ nguyên invoice_id, sequence, source_trans_id)
 update invoice set
     invoice_code = :invoice_code,
     invoice_link = coalesce(:invoice_link, 'https://www.meinvoice.vn/tra-cuu/?sc=' || :secure_id),
@@ -350,7 +362,7 @@ update invoice set
     amount = :amount, tax = :tax, total_amount = :total_amount,
     invoice_kind = :invoice_kind, serial = :serial, secure_id = :secure_id,
     payment_method = :payment_method, invoice_object_type = :invoice_object_type,
-    issued_by = coalesce(:issued_by, :username), issued_at = :issued_at,
+    issued_by = coalesce(:issued_by, :username), created_at = :invoice_date,
     source = 'IMPORT', import_batch_id = :batch_id,
     updated_at = now(), updated_by = :username
 where invoice_id = :invoice_id
@@ -362,7 +374,7 @@ def data_logic():
     return '<h2>Logic dữ liệu import</h2>' + table(['#', 'Hạng mục', 'Bảng / Nguồn', 'Logic'], [
         group('Cấu trúc dữ liệu', 4),
         row(['IM-0', 'Bổ sung DB', 'invoice, invoice_import_batch, invoice_import_line',
-             ['invoice chưa có cột Ngày hóa đơn → Bổ sung issued_at\n'
+             ['Ngày hóa đơn lưu vào invoice.created_at (Không bổ sung cột mới)\n'
               'Bổ sung source và import_batch_id để phân biệt hóa đơn tự động / import và truy vết lượt import\n'
               'Bổ sung 2 bảng lưu lượt import và từng dòng import',
               code('sql', SQL_DDL)]]),
@@ -374,8 +386,8 @@ def data_logic():
         group('Ghi dữ liệu', 4),
         row(['IM-2', 'Thêm mới hóa đơn', 'invoice',
              ['Áp dụng cho dòng hợp lệ có action = INSERT\n'
-              'Đơn cứu hộ → rescue_order_v2_id, package_purchase_id = null\n'
-              'Gói cứu hộ → package_purchase_id, rescue_order_v2_id = null',
+              'Đơn cứu hộ → rescue_order_v2_id, purchase_id = null\n'
+              'Gói cứu hộ → purchase_id, rescue_order_v2_id = null',
               code('sql', SQL_INSERT)]]),
         row(['IM-3', 'Ghi đè hóa đơn lỗi', 'invoice',
              ['Áp dụng cho dòng Gốc mà đối tượng đang có hóa đơn FAILED / DRAFT / CREATED',
@@ -400,15 +412,15 @@ def invoice_tab():
         row(['1', 'Tìm kiếm nhanh', 'Select + Text', 'N',
              'Chọn trường: Mã đơn / gói (Mặc định) / Số hóa đơn\nPlaceholder: "Tìm kiếm theo {trường}"\nĐổi trường → Xóa giá trị đang nhập\n'
              'Cách tìm kiếm: Tìm kiếm tương tự, áp dụng khi ấn Tìm kiếm hoặc Enter',
-             'ro2.rescue_order_code / pp.purchase_code\ninvoice.invoice_code'], hl=True),
+             'ro2.rescue_order_code / pp.purchase_code\ninvoice.invoice_code']),
         row(['2', 'Loại đối tượng', 'Select', 'N',
              'Giá trị:\n- Tất cả đối tượng (Mặc định)\n- Đơn cứu hộ\n- Gói cứu hộ\nChọn → Lọc ngay',
-             'Đơn cứu hộ: invoice.rescue_order_v2_id is not null\nGói cứu hộ: invoice.package_purchase_id is not null'], hl=True),
+             'Đơn cứu hộ: invoice.rescue_order_v2_id is not null\nGói cứu hộ: invoice.purchase_id is not null']),
         row(['3', 'Nguồn', 'Select', 'N',
              'Giá trị:\n- Tất cả nguồn (Mặc định)\n- Tự động\n- Import\n- Xuất hàng loạt\nChọn → Lọc ngay',
-             'invoice.source (AUTO / IMPORT / BULK)'], hl=True),
-        row(['4', 'Nút Tìm kiếm', 'Button', 'N/A', 'Áp dụng giá trị tìm kiếm nhanh', ''], hl=True),
-        row(['5', 'Nút Xóa lọc', 'Button', 'N/A', 'Đưa ô tìm kiếm và bộ lọc về mặc định\nDisable khi chưa có điều kiện nào', ''], hl=True),
+             'invoice.source (AUTO / IMPORT / BULK)']),
+        row(['4', 'Nút Tìm kiếm', 'Button', 'N/A', 'Áp dụng giá trị tìm kiếm nhanh', '']),
+        row(['5', 'Nút Xóa lọc', 'Button', 'N/A', 'Đưa ô tìm kiếm và bộ lọc về mặc định\nDisable khi chưa có điều kiện nào', '']),
         row(['6', 'Nút Xuất Excel', 'Button', 'N/A',
              'Ấn → Xuất danh sách hóa đơn đang lọc ra file Excel\nCột xuất: Giống thứ tự cột file mẫu import (Loại đối tượng, Mã đơn / Mã mua gói, Loại hóa đơn, Ký hiệu, Số hóa đơn, Ngày hóa đơn, Mã tra cứu, Link tra cứu, Đối tượng mua, Tên người mua, Tên đơn vị, Tiền trước thuế, Tiền thuế GTGT, Tổng tiền thanh toán, ...) và cột Nguồn',
              'Cùng điều kiện lọc với danh sách']),
@@ -420,35 +432,33 @@ def invoice_tab():
                   ['2', 'Đối tượng', 'Dòng 1: Mã đơn / Mã mua gói\nDòng 2: Đơn cứu hộ / Gói cứu hộ', 'ro2.rescue_order_code / pp.purchase_code'],
                   ['3', 'Hóa đơn', 'Dòng 1: Ký hiệu - Số hóa đơn, icon link tra cứu\nDòng 2: Loại hóa đơn · Mã tra cứu\nẤn icon link → Mở invoice_link ở tab mới',
                    'serial, invoice_code, invoice_link, invoice_kind, secure_id'],
-                  ['4', 'Ngày HĐ', 'dd/MM/yyyy', 'issued_at'],
+                  ['4', 'Ngày HĐ', 'dd/MM/yyyy', 'created_at'],
                   ['5', 'Người mua', 'Dòng 1: Tên người mua\nDòng 2: Tên đơn vị (Chỉ với Doanh nghiệp)', 'customer_name, org_name'],
                   ['6', 'Trước thuế', 'Phân tách hàng nghìn', 'amount'], ['7', 'Thuế', 'Phân tách hàng nghìn', 'tax'],
                   ['8', 'Tổng tiền', 'Phân tách hàng nghìn', 'total_amount'],
                   ['9', 'Mã giao dịch nguồn', '', 'source_trans_id'],
                   ['10', 'Nguồn', 'Badge:\n- Tự động (xám)\n- Import · {Mã import} (xanh dương)\n- Xuất hàng loạt · {Mã lượt} (tím)', 'source, import_batch_id, bulk_batch_id'],
-                  ['11', 'Tạo bởi', 'Dòng 1: Người tạo\nDòng 2: Ngày tạo', 'created_by, created_at'],
+                  ['11', 'Tạo bởi', 'Người tạo', 'created_by'],
               ])],
-             'invoice'], hl=True),
+             'invoice']),
     ]
     return flow_t + '<h2>Danh sách màn hình</h2>' + table(SCREEN_HEAD, rows, SCREEN_W, 1425)
 
 
 def open_points():
-    return '<h1>Vấn đề cần chốt</h1>' + table(['#', 'Vấn đề', 'Đề xuất'], [
-        row(['1', 'Bảng invoice chưa có cột Ngày hóa đơn. Script thủ công hiện dùng created_at = now()', 'Bổ sung cột issued_at (date)']),
-        row(['2', 'Chưa phân biệt được hóa đơn tự động và hóa đơn import', 'Bổ sung cột source (AUTO / IMPORT) và import_batch_id']),
-        row(['3', 'Ghi đè hóa đơn tự động đang FAILED / DRAFT / CREATED', 'Ghi đè giống script thủ công hiện tại. Cần dev xác nhận không ảnh hưởng job xuất hóa đơn tự động (Job không retry lại hóa đơn đã SIGNED)']),
-        row(['4', 'Phân quyền', 'Chỉ RSA_ADMIN và RSA_KT']),
-        row(['5', 'Trạng thái "đã thanh toán" của package_purchase', 'Đề xuất coi status in (1, 3, 4) là đã thanh toán. Cần dev xác nhận\nMã mua gói = package_purchase.purchase_code, có nhiều tiền tố (RS3…, RSA…, RS4V…, RS2…) → Không kiểm tra theo tiền tố'], hl=True),
+    return '<h1>Vấn đề cần chốt</h1>' + table(['#', 'Vấn đề', 'Đề xuất', 'Trả lời'], [
+        row(['1', 'Bảng invoice chưa có cột Ngày hóa đơn. Script thủ công hiện dùng created_at = now()', 'Bổ sung cột issued_at (date)', 'Dùng created_at cũng được']),
+        row(['2', 'Chưa phân biệt được hóa đơn tự động và hóa đơn import', 'Bổ sung cột source (AUTO / IMPORT) và import_batch_id', 'OK bổ sung']),
+        row(['3', 'Ghi đè hóa đơn tự động đang FAILED / DRAFT / CREATED', 'Ghi đè giống script thủ công hiện tại. Cần dev xác nhận không ảnh hưởng job xuất hóa đơn tự động (Job không retry lại hóa đơn đã SIGNED)', 'OK không ảnh hưởng']),
+        row(['4', 'Phân quyền', 'Chỉ RSA_ADMIN và RSA_KT', 'Bổ sung RSA_DOISOAT']),
+        row(['5', 'Trạng thái "đã thanh toán" của package_purchase', 'Đề xuất coi status in (1, 3, 4) là đã thanh toán. Cần dev xác nhận\nMã mua gói = package_purchase.purchase_code, có nhiều tiền tố (RS3…, RSA…, RS4V…, RS2…) → Không kiểm tra theo tiền tố', '1,3,4,6 nhé']),
         *bulk.bulk_open_points(),
-    ], widths=[40, 520, 620], width=1180)
+    ], widths=[40, 420, 520, 260], width=1240)
 
 
 def page():
     rev = revision([
         ('2026-12-04', 'v.1', 'Khởi tạo tài liệu', False),
-        ('2026-12-04', 'v.2', 'Bổ sung Xuất hóa đơn hàng loạt: Import danh sách đơn/gói → Xem dữ liệu → Kiểm tra (Lấy thông tin, Kiểm tra từng dòng, chọn nhiều dòng để thao tác hàng loạt, file lỗi) → Xuất từng dòng / tất cả, thời hạn 24 giờ', True),
-        ('2026-12-04', 'v.3', 'Sắp xếp lại tài liệu theo 3 tab: Mục 1 Tab Import, Mục 2 Tab Xuất hàng loạt, Mục 3 Tab Hóa đơn. Mỗi tab gồm Luồng màn hình, Danh sách màn hình và các mục riêng. Thống nhất cách mô tả thanh công cụ', True),
     ])
     return (rev + reference() + overview() + permission() + flow() + screen_list()
             + template_section() + validation_section() + data_logic()
