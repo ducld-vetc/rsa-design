@@ -31,6 +31,7 @@ import CustomerManagement from './pages/CustomerManagement';
 import PackageImportManagement from './pages/PackageImportManagement';
 import PaymentRequestManagement from './pages/PaymentRequestManagement';
 import PaymentRequestApproval from './pages/PaymentRequestApproval';
+import InvoiceImportManagement from './pages/InvoiceImportManagement';
 import PaymentRequestDetail from './pages/PaymentRequestDetail';
 import LocationSearch, { LocationSearchPrefill } from './pages/LocationSearch';
 import ShiftDefinitionManagement from './pages/ShiftDefinitionManagement';
@@ -133,6 +134,7 @@ const App: React.FC = () => {
     if (path.includes('/rescue-fee-config')) return Step.RESCUE_FEE_CONFIGURATION;
     if (path.includes('/location-search')) return Step.LOCATION_SEARCH;
     if (path.includes('/pricing-policy')) return Step.PRICING_POLICY;
+    if (path.includes('/invoice-import')) return Step.INVOICE_IMPORT;
     if (path.includes('/payment-request-approval')) return Step.PAYMENT_REQUEST_APPROVAL;
     if (path.includes('/payment-request-management')) return Step.PAYMENT_REQUEST_MANAGEMENT;
     if (path.includes('/package-import')) return Step.PACKAGE_IMPORT;
@@ -337,6 +339,7 @@ const App: React.FC = () => {
   const handleNavigateToPackageImport = () => navigate('/package-import');
   const handleNavigateToPaymentRequestManagement = () => navigate('/payment-request-management');
   const handleNavigateToPaymentRequestApproval = () => navigate('/payment-request-approval');
+  const handleNavigateToInvoiceImport = () => navigate('/invoice-import');
   const handleNavigateToLocationSearch = () => navigate('/location-search');
   const handleNavigateToShiftDefinition = () => navigate('/shift-definition-management');
   const handleNavigateToShiftMonthlySchedule = () => navigate('/shift-monthly-schedule');
@@ -446,6 +449,7 @@ const App: React.FC = () => {
     Step.PACKAGE_IMPORT,
     Step.PAYMENT_REQUEST_MANAGEMENT,
     Step.PAYMENT_REQUEST_APPROVAL,
+    Step.INVOICE_IMPORT,
     Step.LOCATION_SEARCH,
     Step.SHIFT_DEFINITION_MANAGEMENT,
     Step.SHIFT_MONTHLY_SCHEDULE,
@@ -583,6 +587,9 @@ const App: React.FC = () => {
       }
       return ['Quản trị hệ thống', 'Gói cứu hộ', 'Cấu hình gói cứu hộ'];
     }
+    if (currentStep === Step.INVOICE_IMPORT) {
+      return ['Quản trị hệ thống', 'Quản lý thanh toán', 'Import hóa đơn'];
+    }
     if (currentStep === Step.PAYMENT_REQUEST_APPROVAL) {
       return ['Quản trị hệ thống', 'Quản lý thanh toán', 'Duyệt đề nghị thanh toán'];
     }
@@ -619,6 +626,7 @@ const App: React.FC = () => {
         onNavigatePackageImport={handleNavigateToPackageImport}
         onNavigatePaymentRequestManagement={handleNavigateToPaymentRequestManagement}
         onNavigatePaymentRequestApproval={handleNavigateToPaymentRequestApproval}
+        onNavigateInvoiceImport={handleNavigateToInvoiceImport}
         onNavigateLocationSearch={handleNavigateToLocationSearch}
         onNavigateShiftDefinition={handleNavigateToShiftDefinition}
         onNavigateShiftMonthlySchedule={handleNavigateToShiftMonthlySchedule}
@@ -792,6 +800,9 @@ const App: React.FC = () => {
                 } />
                 <Route path="/payment-request-management" element={
                   <PaymentRequestManagement />
+                } />
+                <Route path="/invoice-import" element={
+                  <InvoiceImportManagement />
                 } />
                 <Route path="/payment-request-approval" element={
                   <PaymentRequestApproval />

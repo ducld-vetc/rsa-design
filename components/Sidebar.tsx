@@ -23,6 +23,7 @@ interface SidebarProps {
   onNavigatePackageImport: () => void;
   onNavigatePaymentRequestManagement: () => void;
   onNavigatePaymentRequestApproval: () => void;
+  onNavigateInvoiceImport: () => void;
   onNavigateLocationSearch: () => void;
   onNavigateShiftDefinition: () => void;
   onNavigateShiftMonthlySchedule: () => void;
@@ -53,6 +54,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onNavigatePackageImport,
   onNavigatePaymentRequestManagement,
   onNavigatePaymentRequestApproval,
+  onNavigateInvoiceImport,
   onNavigateLocationSearch,
   onNavigateShiftDefinition,
   onNavigateShiftMonthlySchedule,
@@ -323,7 +325,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <div
                   onClick={() => toggleMenu('payment')}
                   className={`flex items-center justify-between gap-1 text-sm px-2 py-1.5 rounded cursor-pointer transition-colors ${
-                    currentStep === Step.PAYMENT_REQUEST_MANAGEMENT || currentStep === Step.PAYMENT_REQUEST_APPROVAL
+                    currentStep === Step.PAYMENT_REQUEST_MANAGEMENT || currentStep === Step.PAYMENT_REQUEST_APPROVAL || currentStep === Step.INVOICE_IMPORT
                       ? 'text-blue-600 bg-blue-50'
                       : 'text-gray-600 hover:bg-gray-100'
                   }`}
@@ -349,6 +351,13 @@ const Sidebar: React.FC<SidebarProps> = ({
                     >
                       <ShieldCheck size={13} className="shrink-0" />
                       <span className="whitespace-nowrap">Duyệt đề nghị thanh toán</span>
+                    </div>
+                    <div
+                      onClick={onNavigateInvoiceImport}
+                      className={`flex items-center gap-2 text-[13px] px-2 py-1.5 rounded cursor-pointer leading-snug ${currentStep === Step.INVOICE_IMPORT ? 'font-semibold text-blue-600 bg-blue-50' : 'text-gray-600 hover:bg-gray-100'}`}
+                    >
+                      <FileSpreadsheet size={13} className="shrink-0" />
+                      <span className="whitespace-nowrap">Import hóa đơn</span>
                     </div>
                   </div>
                 )}

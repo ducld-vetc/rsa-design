@@ -130,6 +130,7 @@ export enum Step {
   PACKAGE_CATALOG = 60,
   CUSTOMER_MANAGEMENT = 61,
   PAYMENT_REQUEST_APPROVAL = 62,
+  INVOICE_IMPORT = 63,
 }
 
 export interface MonitoringOrder {
