@@ -9,6 +9,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'payment-request'))
 from build import Raw, blk, code, group, mini, row, table  # noqa: E402
 
+TOOLBAR_GROUP = 'Thanh công cụ (1 hàng, bố cục giống màn Duyệt đề nghị thanh toán, không có khung Tra cứu)'
+
 _spec = importlib.util.spec_from_file_location(
     'bulk_tpl', os.path.join(HERE, '..', 'templates', 'generate-invoice-bulk-issue-files.py'))
 # Script sinh file chạy ngay khi import → chỉ đọc COLUMNS bằng cách parse, không exec cả file
@@ -31,7 +33,7 @@ def attach(name):
 
 # ----------------------------------------------------------------- Tổng quan + luồng
 def bulk_overview():
-    return ('<h1>Xuất hóa đơn hàng loạt</h1><h2>Tổng quan</h2>' + table(['Hạng mục', 'Mô tả'], [
+    return ('<h1>2. Tab Xuất hàng loạt — Xuất hóa đơn hàng loạt</h1><h2>Tổng quan</h2>' + table(['Hạng mục', 'Mô tả'], [
         row(['Tính năng', 'Xuất hóa đơn hàng loạt từ danh sách Đơn cứu hộ / Gói cứu hộ']),
         row(['Mô tả',
              'Kế toán import danh sách đơn/gói cần xuất hóa đơn Gốc, hệ thống kiểm tra rồi cho phép xuất từng dòng hoặc xuất tất cả.\n'
@@ -54,7 +56,7 @@ def bulk_overview():
 
 def bulk_flow():
     return '<h2>Luồng màn hình</h2>' + table(['#', 'Màn hình', 'Điều kiện vào', 'Hành động chính'], [
-        row(['1', 'Danh sách lượt xuất (Tab "Xuất hàng loạt")', 'Chọn tab "Xuất hàng loạt"', 'Tra cứu lượt xuất, mở lượt, bắt đầu lượt mới']),
+        row(['1', 'Danh sách lượt xuất', 'Menu Import & xuất hóa đơn → Tab "Xuất hàng loạt"', 'Tra cứu lượt xuất, mở lượt, bắt đầu lượt mới']),
         row(['2', 'Bước 1 · Import dữ liệu', 'Ấn nút "Xuất hóa đơn hàng loạt" trên màn 1', 'Chọn / kéo thả file danh sách đơn/gói']),
         row(['3', 'Bước 2 · Xem dữ liệu', 'Đọc file thành công ở màn 2\nHoặc mở lượt đang ở bước 2', 'Xem dữ liệu đã đẩy vào, chọn file khác, sang bước Kiểm tra']),
         row(['4', 'Bước 3 · Kiểm tra', 'Ấn "Kiểm tra dữ liệu" ở màn 3\nHoặc mở lượt đang ở bước 3', 'Sửa dữ liệu, Lấy thông tin, tải file lỗi, tải lại file, sang bước Xuất']),
@@ -65,17 +67,18 @@ def bulk_flow():
 # ----------------------------------------------------------------- Danh sách màn hình
 def bulk_screen_list():
     rows = [
-        group('Tab Xuất hàng loạt — Thanh công cụ', N),
-        row(['1', 'Tìm kiếm nhanh', 'Select + Text', 'N', 'Bố cục giống màn Duyệt đề nghị thanh toán\nChọn trường: Mã lượt (Mặc định) / Tên file\nPlaceholder: "Tìm kiếm theo {trường}"\nCách tìm kiếm: Tìm kiếm tương tự, áp dụng khi ấn Tìm kiếm hoặc Enter', 'invoice_bulk_batch.batch_code / file_name']),
+        group(TOOLBAR_GROUP, N),
+        row(['1', 'Tìm kiếm nhanh', 'Select + Text', 'N', 'Chọn trường: Mã lượt (Mặc định) / Tên file\nPlaceholder: "Tìm kiếm theo {trường}"\nĐổi trường → Xóa giá trị đang nhập\nCách tìm kiếm: Tìm kiếm tương tự, áp dụng khi ấn Tìm kiếm hoặc Enter', 'invoice_bulk_batch.batch_code / file_name']),
         row(['2', 'Trạng thái', 'Select', 'N',
              'Giá trị:\n- Tất cả trạng thái (Mặc định)\n- Đang kiểm tra: Lượt ở bước 2 hoặc 3\n- Chờ xuất: Đã kiểm tra xong, còn dòng chờ xuất, chưa hết hạn\n'
              '- Hoàn tất: Không còn dòng chờ xuất\n- Hết hạn: Quá 24 giờ, còn dòng chưa xuất\nChọn → Lọc ngay',
              'invoice_bulk_batch.status (CHECKING / READY / DONE / EXPIRED)']),
-        row(['3', 'Nút Tìm kiếm / Xóa lọc', 'Button', 'N/A', 'Tìm kiếm: Áp dụng ô tìm kiếm\nXóa lọc: Đưa về mặc định, disable khi chưa có điều kiện', '']),
-        row(['4', 'Nút Xuất hóa đơn hàng loạt', 'Button', 'N/A', 'Ấn → Mở Bước 1 · Import dữ liệu', '']),
-        row(['5', 'Nút Tải file mẫu', 'Button', 'N/A', f'Ấn → Tải file mẫu {BULK_TEMPLATE_FILE}', '']),
-        group('Tab Xuất hàng loạt — Danh sách lượt xuất', N),
-        row(['6', 'Danh sách lượt xuất', 'Table', 'N/A',
+        row(['3', 'Nút Tìm kiếm', 'Button', 'N/A', 'Áp dụng giá trị tìm kiếm nhanh', '']),
+        row(['4', 'Nút Xóa lọc', 'Button', 'N/A', 'Đưa ô tìm kiếm và bộ lọc về mặc định\nDisable khi chưa có điều kiện nào', '']),
+        row(['5', 'Nút Xuất hóa đơn hàng loạt', 'Button', 'N/A', 'Ấn → Mở Bước 1 · Import dữ liệu', '']),
+        row(['6', 'Nút Tải file mẫu', 'Button', 'N/A', f'Ấn → Tải file mẫu {BULK_TEMPLATE_FILE}', '']),
+        group('Danh sách lượt xuất', N),
+        row(['7', 'Danh sách lượt xuất', 'Table', 'N/A',
              ['Sắp xếp: Ngày tạo giảm dần\nThao tác: Ấn icon Xem hoặc Mã lượt → Mở lượt ở đúng bước hiện tại\nDanh sách cột:',
               mini(['#', 'Cột', 'Mô tả'], [
                   ['1', 'STT', ''], ['2', 'Thao tác', 'Icon Xem'],
@@ -91,40 +94,40 @@ def bulk_screen_list():
              'invoice_bulk_batch, invoice_bulk_line']),
 
         group('Chung cho các bước', N),
-        row(['7', 'Thanh bước', 'Stepper', 'N/A',
+        row(['8', 'Thanh bước', 'Stepper', 'N/A',
              '4 bước: Import dữ liệu → Xem dữ liệu → Kiểm tra → Xuất hóa đơn\nBước hiện tại: Nền xanh lá. Bước đã qua: Icon tích. Bước sau: Xám\n'
              'Tiêu đề: "Xuất hóa đơn hàng loạt · {Mã lượt}", dòng phụ: Tên file · Số dòng · Ngày tạo, người tạo', '']),
-        row(['8', 'Nút Quay lại danh sách', 'Link', 'N/A', 'Ấn → Về danh sách lượt xuất. Dữ liệu lượt được giữ nguyên, mở lại sẽ vào đúng bước đang làm', '']),
+        row(['9', 'Nút Quay lại danh sách', 'Link', 'N/A', 'Ấn → Về danh sách lượt xuất. Dữ liệu lượt được giữ nguyên, mở lại sẽ vào đúng bước đang làm', '']),
 
         group('Bước 1 · Import dữ liệu', N),
-        row(['9', 'Vùng tải file', 'Upload', 'Y',
+        row(['10', 'Vùng tải file', 'Upload', 'Y',
              'Cho phép ấn nút "Chọn file" hoặc kéo thả file vào vùng tải\n'
              'Hint: ".xlsx, .xls · tối đa 1000 dòng · đọc sheet "XuatHoaDon" (nếu không có thì sheet đầu tiên)"\n'
              'Kiểm tra file: Giống Import hóa đơn (Sai định dạng, thiếu cột, không có dòng, vượt 1000 dòng, file hỏng)\n'
              'Đọc thành công → Tạo lượt xuất (status CHECKING), lưu toàn bộ dòng (status PENDING) → Sang Bước 2',
              'Xem Logic dữ liệu XH-1']),
-        row(['10', 'Nút Tải file mẫu, File demo', 'Button', 'N/A', f'Tải {BULK_TEMPLATE_FILE} / {BULK_DEMO_FILE}', '']),
-        row(['11', 'Lưu ý', 'Label', 'N/A',
+        row(['11', 'Nút Tải file mẫu, File demo', 'Button', 'N/A', f'Tải {BULK_TEMPLATE_FILE} / {BULK_DEMO_FILE}', '']),
+        row(['12', 'Lưu ý', 'Label', 'N/A',
              '- Mỗi dòng là 1 đơn/gói cần xuất hóa đơn Gốc. Có thể chỉ nhập Loại đối tượng + Mã, rồi ấn "Lấy thông tin" ở bước Kiểm tra.\n'
              '- Đơn phải Hoàn thành, gói phải đã thanh toán, chưa có hóa đơn Gốc đã ký và không nằm trong lượt xuất khác còn hạn.\n'
              '- Tiền trước thuế và thuế GTGT do hệ thống tự tính từ Tổng tiền.\n'
              '- Kiểm tra xong (sang bước Xuất) thì có 24 giờ để xuất. Dòng chưa xuất sẽ tự chuyển Hết hạn.', '']),
 
         group('Bước 2 · Xem dữ liệu', N),
-        row(['12', 'Bảng dữ liệu', 'Table', 'N/A',
+        row(['13', 'Bảng dữ liệu', 'Table', 'N/A',
              'Chỉ xem, không sửa\nCột: Dòng (Số dòng trên Excel, cố định khi cuộn ngang) + 11 cột của file mẫu\nÔ trống hiển thị "—"',
              'invoice_bulk_line.raw_values']),
-        row(['13', 'Nút Chọn file khác', 'Button', 'N/A', 'Ấn → Chọn file mới, thay toàn bộ dòng của lượt (Giữ Mã lượt)', '']),
-        row(['14', 'Nút Kiểm tra dữ liệu', 'Button', 'N/A', 'Ấn → Sang Bước 3, chạy kiểm tra toàn bộ dòng', '']),
+        row(['14', 'Nút Chọn file khác', 'Button', 'N/A', 'Ấn → Chọn file mới, thay toàn bộ dòng của lượt (Giữ Mã lượt)', '']),
+        row(['15', 'Nút Kiểm tra dữ liệu', 'Button', 'N/A', 'Ấn → Sang Bước 3, chạy kiểm tra toàn bộ dòng', '']),
 
         group('Bước 3 · Kiểm tra', N),
-        row(['15', 'Tổng hợp kết quả', 'Label', 'N/A',
+        row(['16', 'Tổng hợp kết quả', 'Label', 'N/A',
              '"{n} dòng hợp lệ", "{n} dòng lỗi", "{n} dòng cảnh báo", "{n} dòng chưa kiểm tra"\n'
              'Ấn "{n} dòng lỗi" / "{n} dòng chưa kiểm tra" → Tích chọn sẵn các dòng đó\n'
              'Checkbox "Chỉ xem dòng lỗi/cảnh báo/chưa kiểm tra"\n'
              'Ghi chú:\n- Còn lỗi hoặc chưa kiểm tra: "Còn dòng lỗi hoặc chưa kiểm tra thì chưa sang được bước Xuất. …"\n'
              '- Hết lỗi: "Dữ liệu hợp lệ. Ấn Tiếp tục để sang bước Xuất — từ lúc này có 24 giờ để xuất."', ''], hl=True),
-        row(['16', 'Bảng kiểm tra', 'Table (Editable)', 'N/A',
+        row(['17', 'Bảng kiểm tra', 'Table (Editable)', 'N/A',
              'Cột cố định bên trái:\n'
              '- Checkbox: Chọn dòng để thao tác hàng loạt. Checkbox tiêu đề = Chọn tất cả dòng đang hiển thị. Dòng được chọn tô nền xanh nhạt\n'
              '- Dòng\n- Kết quả: Hợp lệ (xanh) / Cảnh báo (vàng) / Lỗi (đỏ) / Chưa kiểm tra (xám). Hợp lệ, Cảnh báo kèm nhãn "Thêm mới" hoặc "Ghi đè"\n'
@@ -138,35 +141,35 @@ def bulk_screen_list():
              '- Sửa 1 ô → Dòng chuyển "Chưa kiểm tra", ẩn lỗi cũ, phải ấn Kiểm tra lại\n'
              'Ô lỗi viền đỏ, ô cảnh báo viền vàng, message hiển thị dưới ô',
              'Xem Quy tắc kiểm tra xuất hàng loạt'], hl=True),
-        row(['17', 'Icon Lấy thông tin (Từng dòng)', 'Icon button', 'N/A',
+        row(['18', 'Icon Lấy thông tin (Từng dòng)', 'Icon button', 'N/A',
              'Tìm đơn/gói theo cột Mã đơn / Mã mua gói, ghi đè toàn bộ cột của dòng bằng thông tin xuất hóa đơn trên đơn/gói (Xem cột "Lấy thông tin từ" ở mục File mẫu), sau đó tự kiểm tra lại dòng\n'
              'Kết quả hiển thị dưới icon:\n- Thành công: "Đã lấy thông tin từ đơn cứu hộ / gói cứu hộ"\n- Mã trống: "Nhập Mã đơn / Mã mua gói trước"\n- Không tìm thấy: "Không tìm thấy mã trên hệ thống"',
              'Xem Logic dữ liệu XH-2'], hl=True),
-        row(['18', 'Icon Kiểm tra dữ liệu (Từng dòng)', 'Icon button', 'N/A',
+        row(['19', 'Icon Kiểm tra dữ liệu (Từng dòng)', 'Icon button', 'N/A',
              'Kiểm tra dòng theo Quy tắc kiểm tra (Bao gồm trùng mã với các dòng khác trong lượt) → Cập nhật cột Kết quả và lỗi từng ô của dòng đó', ''], hl=True),
-        row(['18a', 'Thanh thao tác hàng loạt', 'Toolbar', 'N/A',
+        row(['20', 'Thanh thao tác hàng loạt', 'Toolbar', 'N/A',
              'Nằm trên bảng. Chưa chọn: "Tích chọn dòng để thao tác hàng loạt", các nút disable. Đã chọn: "Đã chọn {n} dòng", nền xanh nhạt\n'
              'Nút:\n- Lấy thông tin: Lấy thông tin + kiểm tra các dòng đã chọn. Thông báo "Đã lấy thông tin và kiểm tra {thành công}/{tổng} dòng."\n'
              '- Kiểm tra: Kiểm tra các dòng đã chọn. Thông báo "Đã kiểm tra {n} dòng: {a} hợp lệ, {b} lỗi."\n'
              '- Xóa: Xóa các dòng đã chọn khỏi lượt\n- Bỏ chọn\n'
              '- Kiểm tra tất cả (bên phải): Kiểm tra toàn bộ dòng, không phụ thuộc dòng đang chọn', ''], hl=True),
-        row(['19', 'Nút Tải file lỗi', 'Button', 'N/A',
+        row(['21', 'Nút Tải file lỗi', 'Button', 'N/A',
              'Tải file {tên file}_loi.xlsx, sheet XuatHoaDon\nGồm toàn bộ dòng của lượt theo đúng cột file mẫu + 2 cột cuối:\n- Kết quả kiểm tra: Lỗi / Cảnh báo / Hợp lệ\n- Chi tiết lỗi: "{Cột}: {message}", mỗi lỗi 1 dòng, cảnh báo có tiền tố [Cảnh báo]\n'
              'File tải về sửa xong có thể tải lại ngay (2 cột cuối được bỏ qua khi đọc)\nDisable khi không có dòng lỗi', '']),
-        row(['20', 'Nút Tải lại file đã sửa', 'Button', 'N/A', 'Ấn → Chọn file, thay toàn bộ dòng của lượt → Quay về Bước 2', '']),
-        row(['21', 'Nút Tiếp tục ({n} dòng)', 'Button', 'N/A',
+        row(['22', 'Nút Tải lại file đã sửa', 'Button', 'N/A', 'Ấn → Chọn file, thay toàn bộ dòng của lượt → Quay về Bước 2', '']),
+        row(['23', 'Nút Tiếp tục ({n} dòng)', 'Button', 'N/A',
              'Disable khi còn dòng lỗi, dòng chưa kiểm tra, hoặc lượt không còn dòng nào\n'
              'Ấn → BE kiểm tra lại toàn bộ, đạt thì: Lưu checked_at = now(), expires_at = now() + 24h, các dòng chuyển READY → Sang Bước 4\n'
              'Thông báo: "Kiểm tra xong {n} dòng. Có 24 giờ để xuất, hết hạn lúc {dd/MM/yyyy HH:mm}."',
              'Xem Logic dữ liệu XH-3']),
 
         group('Bước 4 · Xuất hóa đơn', N),
-        row(['22', 'Thanh thời hạn', 'Banner', 'N/A',
+        row(['24', 'Thanh thời hạn', 'Banner', 'N/A',
              'Chờ xuất (xanh dương): "Còn {hh:mm:ss} để xuất · hết hạn lúc {dd/MM/yyyy HH:mm}. Quá hạn, các dòng chưa xuất tự chuyển Hết hạn." Đếm ngược theo giây\n'
              'Hết hạn (đỏ): "Lượt đã hết hạn lúc {…}. Dòng chưa xuất đã chuyển Hết hạn — import lại để xuất."\n'
              'Hoàn tất (xanh lá): "Lượt đã hoàn tất, không còn dòng chờ xuất."\n'
              'Bên phải: Badge số dòng theo trạng thái (Chờ xuất, Đang xuất, Đã xuất, Thất bại, Hết hạn)', 'invoice_bulk_batch.expires_at']),
-        row(['23', 'Bảng xuất', 'Table', 'N/A',
+        row(['25', 'Bảng xuất', 'Table', 'N/A',
              ['Mỗi thông tin 1 cột (Trải phẳng, không gộp 2 dòng trong 1 ô). Cột Checkbox và Thao tác cố định bên trái khi cuộn ngang\nDanh sách cột:',
               mini(['#', 'Cột', 'Mô tả'], [
                   ['1', 'Checkbox', 'Chỉ chọn được dòng Chờ xuất. Checkbox tiêu đề = Chọn tất cả dòng Chờ xuất'],
@@ -188,17 +191,14 @@ def bulk_screen_list():
                   ['—', 'Ô không có dữ liệu', 'Hiển thị —'],
               ])],
              'invoice_bulk_line, invoice'], hl=True),
-        row(['24', 'Nút Xuất đã chọn ({n})', 'Button', 'N/A', 'Disable khi chưa chọn dòng nào hoặc lượt không ở trạng thái Chờ xuất\nẤn → Popup xác nhận', '']),
-        row(['25', 'Nút Xuất tất cả ({n})', 'Button', 'N/A', '{n} = Số dòng Chờ xuất\nDisable khi n = 0\nẤn → Popup xác nhận', '']),
-        row(['26', 'Popup Xác nhận xuất hóa đơn', 'Popup', 'N/A',
+        row(['26', 'Nút Xuất đã chọn ({n})', 'Button', 'N/A', 'Disable khi chưa chọn dòng nào hoặc lượt không ở trạng thái Chờ xuất\nẤn → Popup xác nhận', '']),
+        row(['27', 'Nút Xuất tất cả ({n})', 'Button', 'N/A', '{n} = Số dòng Chờ xuất\nDisable khi n = 0\nẤn → Popup xác nhận', '']),
+        row(['28', 'Popup Xác nhận xuất hóa đơn', 'Popup', 'N/A',
              'Nội dung:\n- "Xuất {n} hóa đơn Gốc, tổng tiền {tổng} đ."\n- Có dòng ghi đè: "{n} dòng sẽ ghi đè hóa đơn tự động đang lỗi."\n'
              '- "Hóa đơn được gửi sang phần mềm hóa đơn điện tử để ký và phát hành, không hủy được từ màn hình này. Dòng không qua kiểm tra lại sẽ chuyển Thất bại."\n'
              'Nút Hủy → Đóng popup\nNút Xuất hóa đơn → Gửi xuất\n'
              'Thông báo: "Đã gửi xuất {n} hóa đơn" (+ " — {m} dòng không qua kiểm tra lại, chuyển Thất bại.")',
              'Xem Logic dữ liệu XH-4']),
-        group('Tab Hóa đơn (Bổ sung)', N),
-        row(['27', 'Nguồn', 'Select / Badge', 'N',
-             'Bổ sung giá trị "Xuất hàng loạt"\nBadge cột Nguồn: "Xuất hàng loạt · {Mã lượt}" (tím)', 'invoice.source = BULK, bulk_batch_id'], hl=True),
     ]
     return '<h2>Danh sách màn hình</h2>' + table(SCREEN_HEAD, rows, SCREEN_W, 1425)
 
