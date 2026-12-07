@@ -14,6 +14,7 @@ from build import Raw, blk, code, group, mini, revision, row, table  # noqa: E40
 
 sys.path.insert(0, HERE)
 import bulk  # noqa: E402
+import package  # noqa: E402
 
 # Cột template lấy từ script sinh file mẫu để 2 nơi luôn khớp nhau
 _spec = importlib.util.spec_from_file_location(
@@ -55,7 +56,7 @@ def reference():
 
 def overview():
     return '<h1>Tổng quan</h1>' + table(['Hạng mục', 'Mô tả'], [
-        row(['Tính năng', 'Màn hình gồm 3 tab:\n- Tab Import: Import hóa đơn đã xuất (Mục 1)\n- Tab Xuất hàng loạt: Xuất hóa đơn hàng loạt (Mục 2)\n- Tab Hóa đơn: Danh sách hóa đơn (Mục 3)']),
+        row(['Tính năng', 'Màn hình gồm 3 tab:\n- Tab Import: Import hóa đơn đã xuất (Mục 1)\n- Tab Xuất hàng loạt: Xuất hóa đơn hàng loạt (Mục 2)\n- Tab Hóa đơn: Danh sách hóa đơn (Mục 3)\nThay đổi dữ liệu: Hóa đơn Gói cứu hộ lưu nhiều bản ghi, giống Đơn cứu hộ (Mục 4)']),
         row(['Import hóa đơn đã xuất',
              'Cho phép kế toán import hàng loạt hóa đơn đã xuất trên phần mềm bên thứ 3 (MISA meInvoice, ...) vào bảng invoice bằng file Excel theo mẫu.\n'
              'Bổ sung cho luồng xuất hóa đơn tự động: Dùng khi hóa đơn được xuất ngoài hệ thống hoặc hóa đơn tự động bị lỗi.']),
@@ -533,7 +534,7 @@ def page():
     ])
     return (rev + reference() + overview() + permission() + flow() + screen_list()
             + template_section() + validation_section() + data_logic()
-            + bulk.bulk_page() + invoice_tab() + data_dictionary())
+            + bulk.bulk_page() + invoice_tab() + package.package_page() + data_dictionary())
 
 
 if __name__ == '__main__':
