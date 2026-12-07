@@ -388,6 +388,7 @@ def bulk_data_logic():
              '- action = UPDATE → Update hóa đơn update_invoice_id về CREATED với thông tin mới (Giữ invoice_id, sequence, source_trans_id)\n'
              '- Dòng: status = ISSUING, invoice_id\n'
              '3. Gọi service xuất hóa đơn điện tử hiện có (Giống xuất hóa đơn cho khách hàng), gửi kèm Mã số thuế, Địa chỉ, Email, SĐT\n'
+             '- Ghi invoice_log theo Mục 5 (invoice_id = Hóa đơn của dòng)\n'
              '4. Kết quả:\n- Ký thành công → invoice SIGNED + serial, invoice_code, secure_id, invoice_link; dòng ISSUED, issued_at, issued_by\n'
              '- Lỗi → invoice FAILED; dòng FAILED, message = lỗi phần mềm hóa đơn\n'
              'Thử lại dòng FAILED: Chạy lại từ bước 1. Dòng đã có invoice_id (Lỗi phần mềm hóa đơn) → Ghi đè hóa đơn đó (action = UPDATE, update_invoice_id = invoice_id)']),

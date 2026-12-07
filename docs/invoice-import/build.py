@@ -15,6 +15,7 @@ from build import Raw, blk, code, group, mini, revision, row, table  # noqa: E40
 sys.path.insert(0, HERE)
 import bulk  # noqa: E402
 import package  # noqa: E402
+import invoice_log  # noqa: E402
 
 # Cột template lấy từ script sinh file mẫu để 2 nơi luôn khớp nhau
 _spec = importlib.util.spec_from_file_location(
@@ -56,7 +57,7 @@ def reference():
 
 def overview():
     return '<h1>Tổng quan</h1>' + table(['Hạng mục', 'Mô tả'], [
-        row(['Tính năng', 'Màn hình gồm 3 tab:\n- Tab Import: Import hóa đơn đã xuất (Mục 1)\n- Tab Xuất hàng loạt: Xuất hóa đơn hàng loạt (Mục 2)\n- Tab Hóa đơn: Danh sách hóa đơn (Mục 3)\nThay đổi dữ liệu: Hóa đơn Gói cứu hộ lưu nhiều bản ghi, giống Đơn cứu hộ (Mục 4)']),
+        row(['Tính năng', 'Màn hình gồm 3 tab:\n- Tab Import: Import hóa đơn đã xuất (Mục 1)\n- Tab Xuất hàng loạt: Xuất hóa đơn hàng loạt (Mục 2)\n- Tab Hóa đơn: Danh sách hóa đơn (Mục 3)\nThay đổi dữ liệu:\n- Hóa đơn Gói cứu hộ lưu nhiều bản ghi, giống Đơn cứu hộ (Mục 4)\n- Ghi nhật ký mỗi lần gọi phần mềm hóa đơn (Mục 5)']),
         row(['Import hóa đơn đã xuất',
              'Cho phép kế toán import hàng loạt hóa đơn đã xuất trên phần mềm bên thứ 3 (MISA meInvoice, ...) vào bảng invoice bằng file Excel theo mẫu.\n'
              'Bổ sung cho luồng xuất hóa đơn tự động: Dùng khi hóa đơn được xuất ngoài hệ thống hoặc hóa đơn tự động bị lỗi.']),
@@ -95,6 +96,7 @@ DD_TABLES = [
     ('invoice_import_line', NEW, 'Từng dòng của lượt import, lưu cả dòng lỗi để sửa và import lại', 'Tab Import'),
     ('invoice_bulk_batch', NEW, 'Lượt xuất hóa đơn hàng loạt, thời hạn xuất 24 giờ', 'Tab Xuất hàng loạt'),
     ('invoice_bulk_line', NEW, 'Từng dòng của lượt xuất, trạng thái xuất của từng đơn/gói', 'Tab Xuất hàng loạt'),
+    invoice_log.DD_TABLE,
 ]
 # (cột, kiểu, null, mô tả, trạng thái)
 DD_COLUMNS = {
@@ -149,6 +151,7 @@ DD_COLUMNS = {
         ('invoice_id', 'bigint', 'Y', 'Hóa đơn đã tạo / ghi đè → invoice', NEW),
         ('issued_at / issued_by', 'timestamp / varchar(100)', 'Y', 'Thời điểm và người xuất', NEW),
     ],
+    'invoice_log': invoice_log.DD_COLUMNS,
 }
 
 
@@ -160,7 +163,8 @@ def data_dictionary():
     out += blk('Quan hệ chính:\n'
                '- invoice.rescue_order_v2_id → rescue_order_v2, invoice.purchase_id → package_purchase (Mỗi hóa đơn gắn đúng 1 trong 2)\n'
                '- invoice.import_batch_id → invoice_import_batch; invoice_import_line.batch_id → invoice_import_batch; invoice_import_line.invoice_id → invoice\n'
-               '- invoice.bulk_batch_id → invoice_bulk_batch; invoice_bulk_line.batch_id → invoice_bulk_batch; invoice_bulk_line.invoice_id / update_invoice_id → invoice')
+               '- invoice.bulk_batch_id → invoice_bulk_batch; invoice_bulk_line.batch_id → invoice_bulk_batch; invoice_bulk_line.invoice_id / update_invoice_id → invoice\n'
+               '- invoice_log.invoice_id → invoice')
     for t, *_r in DD_TABLES:
         out += f'<h2>{t}</h2>' + table(
             ['#', 'Cột', 'Kiểu', 'Null', 'Mô tả', 'Thay đổi'],
@@ -501,7 +505,7 @@ def invoice_tab():
              'Đơn cứu hộ: invoice.rescue_order_v2_id is not null\nGói cứu hộ: invoice.purchase_id is not null']),
         row(['3', 'Nguồn', 'Select', 'N',
              'Giá trị:\n- Tất cả nguồn (Mặc định)\n- Tự động\n- Import\n- Xuất hàng loạt\nChọn → Lọc ngay',
-             'invoice.source (AUTO / IMPORT / BULK)']),
+             'invoice.source\n(AUTO / IMPORT / BULK)']),
         row(['4', 'Nút Tìm kiếm', 'Button', 'N/A', 'Áp dụng giá trị tìm kiếm nhanh', '']),
         row(['5', 'Nút Xóa lọc', 'Button', 'N/A', 'Đưa ô tìm kiếm và bộ lọc về mặc định\nDisable khi chưa có điều kiện nào', '']),
         row(['6', 'Nút Xuất Excel', 'Button', 'N/A',
@@ -534,7 +538,7 @@ def page():
     ])
     return (rev + reference() + overview() + permission() + flow() + screen_list()
             + template_section() + validation_section() + data_logic()
-            + bulk.bulk_page() + invoice_tab() + package.package_page() + data_dictionary())
+            + bulk.bulk_page() + invoice_tab() + package.package_page() + invoice_log.log_page() + data_dictionary())
 
 
 if __name__ == '__main__':

@@ -7,7 +7,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'payment-request'))
-from build import HL, TD, Raw, blk, code, revision, row, table  # noqa: E402
+from build import HL, TD, Raw, blk, code, mini, revision, row, table  # noqa: E402
 
 
 def page_link(title, anchor_text=None):
@@ -57,8 +57,10 @@ IMPACT = ('package_purchase (Update):\n'
           'invoice (Update) — Bản gốc:\n'
           '- Thành công: invoice_status = ADJUSTED, updated_at = now(), updated_by = username / SYSTEM\n'
           '- Không đổi invoice_code, invoice_link, tiền của bản gốc\n'
-          'invoice_log (Insert):\n'
-          '- Insert log mới')
+          'invoice_log (Insert → Update) — Mỗi lần gọi điều chỉnh:\n'
+          '- Trước khi gọi: invoice_id = Bản Điều chỉnh, refer_id = source_trans_id, url, request, status = PROCESSING\n'
+          '- Có kết quả: response, status = SIGNED / FAILED, message, executed_time, updated_at\n'
+          '- Chi tiết: Logic xử lý mục 7')
 
 
 def business():
@@ -93,6 +95,7 @@ def logic():
              '- Không có → Tạo bản ghi ADJUST mới, invoice_status = CREATED (Các cột như mục Tác động sau update)\n'
              '3. Gửi phần mềm hóa đơn điều chỉnh giảm theo secure_id của bản gốc, ngày điều chỉnh = Hôm nay\n'
              '- Bản gốc chưa có secure_id (Dữ liệu cũ) → Lấy từ invoice_link: Phần sau "/p/" hoặc giá trị "sc="\n'
+             '- Ghi invoice_log theo mục 7\n'
              '4. Kết quả:\n'
              '- Thành công: Bản ADJUST SIGNED, bản gốc ADJUSTED, invoice_cancelled = false\n'
              '- Lỗi: Bản ADJUST FAILED, bản gốc giữ SIGNED, invoice_cancelled = true'], hl=True),
@@ -107,6 +110,24 @@ def logic():
         row(['6', 'Số tiền điều chỉnh',
              'Giữ như hiện tại: Dựng lại số tiền như hóa đơn gốc rồi đổi dấu (Số lượng, tiền trước thuế, tiền thuế, tổng tiền đều âm)\n'
              'Thuế suất lấy theo gói']),
+        row(['7', 'Nhật ký gọi phần mềm hóa đơn (invoice_log)',
+             ['Mỗi lần gọi điều chỉnh (Thủ công, Job, chạy lại sau lỗi) ghi 1 dòng mới, không ghi đè dòng cũ\n'
+              'Ghi 2 lần:\n'
+              '- Trước khi gọi: Insert, status = PROCESSING\n'
+              '- Có kết quả: Update chính dòng đó\n'
+              'Log ghi độc lập với việc lưu hóa đơn: Xử lý lỗi, rollback → Dòng log vẫn còn. Ghi log lỗi → Không chặn điều chỉnh\n'
+              'Giá trị:',
+              mini(['Cột', 'Giá trị', 'Hiện tại'], [
+                  ['invoice_id (Bổ sung)', 'Bản ghi Điều chỉnh (ADJUST)', 'Chưa có'],
+                  ['refer_id', 'source_trans_id của bản Điều chỉnh. VD: RS3260801001A01', 'Mã tham chiếu gói, trùng với lần xuất Gốc'],
+                  ['url', '…/einvoice/adjust/{secure_id của bản gốc}', 'Ghép cả invoice_link vào url → Phần mềm hóa đơn trả 404'],
+                  ['request', 'Nội dung gửi đi (JSON)', 'Có'],
+                  ['response', 'Nội dung trả về (JSON), kể cả khi lỗi', 'Lỗi: Trống'],
+                  ['status', 'PROCESSING → SIGNED (Thành công) / FAILED (Lỗi, hết thời gian chờ)', 'Có'],
+                  ['message', 'Lỗi: Thông báo trả ra giao diện. Hết thời gian chờ: "Hết thời gian chờ phần mềm hóa đơn"', 'Có'],
+                  ['executed_time, created_at, updated_at', 'Thời gian gọi (ms), thời điểm gửi, thời điểm nhận kết quả', 'Có'],
+              ]),
+              'Quy tắc chung: c. Import hóa đơn → Mục 5. Nhật ký gọi phần mềm hóa đơn']], hl=True),
     ], widths=[45, 220, 900], width=1165)
 
 
@@ -114,7 +135,7 @@ def impact():
     return '<h1>Ảnh hưởng</h1>' + table(['No', 'Name', 'Description'], [
         row(['1', 'Bổ sung thêm nút Điều chỉnh giảm trên màn hình Quản lý mua gói', 'Enable khi đủ điều kiện']),
         row(['2', 'API điều chỉnh giảm lỗi',
-             'Lưu dữ liệu vào invoice_log\nTrả message lỗi ra giao diện\n'
+             'Lưu dữ liệu vào invoice_log (Logic xử lý mục 7)\nTrả message lỗi ra giao diện\n'
              'Lỗi "chưa được TCT tiếp nhận" → Trả "Hóa đơn chưa được TCT tiếp nhận/ chấp nhận!"\n'
              'Bản ghi Điều chỉnh FAILED được dùng lại ở lần điều chỉnh sau'], hl=True),
         row(['3', 'Hiển thị hóa đơn của gói',
@@ -124,15 +145,14 @@ def impact():
              'Cộng tất cả bản ghi SIGNED và ADJUSTED của gói (Bản Điều chỉnh mang số âm)'], hl=True),
         row(['5', 'Dữ liệu cũ đã bị ghi đè',
              'Gói đã điều chỉnh trước thay đổi: Bản ghi invoice đang chứa hóa đơn điều chỉnh\n'
-             '→ Đổi thành ADJUST, tiền âm; dựng lại bản gốc (ADJUSTED) từ invoice_log\n'
-             'Chi tiết: c. Import hóa đơn → Mục 4 → Chuyển đổi dữ liệu cũ'], hl=True),
+             '→ Đổi thành ADJUST, tiền âm; dựng lại bản gốc (ADJUSTED) từ invoice_log'], hl=True),
     ], widths=[45, 300, 760], width=1105)
 
 
 def page():
     rev = revision([
         ('2025-08-22', 'v.1', 'Khởi tạo tài liệu', False),
-        ('2026-12-07', 'v.2', 'Hóa đơn gói lưu nhiều bản ghi: Điều chỉnh giảm tạo bản ghi Điều chỉnh (ADJUST) riêng, bản gốc chuyển ADJUSTED, không ghi đè. Bổ sung Logic xử lý và Ảnh hưởng', True),
+        ('2026-12-07', 'v.2', 'Hóa đơn gói lưu nhiều bản ghi: Điều chỉnh giảm tạo bản ghi Điều chỉnh (ADJUST) riêng, bản gốc chuyển ADJUSTED, không ghi đè. Bổ sung Logic xử lý (Gồm ghi nhật ký invoice_log) và Ảnh hưởng', True),
     ])
     return rev + business() + logic() + impact()
 
