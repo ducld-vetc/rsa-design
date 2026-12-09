@@ -5,19 +5,19 @@
  * Bước: 1 Import dữ liệu → 2 Xem dữ liệu → 3 Kiểm tra → 4 Xuất hóa đơn
  * Sau khi kiểm tra xong (sang bước 4), dòng chưa xuất có 24h để xuất, quá hạn tự chuyển EXPIRED.
  * Khi ấn Xuất, hệ thống kiểm tra lại với bảng invoice theo đúng logic như khi import.
+ * File không có cột tiền: Số tiền lấy theo số tiền phải thu của đơn/gói. Kế toán chỉnh trên màn Xem trước (draft) rồi xuất.
  */
 import {
   BUYER_TYPE_OPTIONS,
   OBJECT_TYPE_OPTIONS,
-  formatMoney,
   labelOf,
   matchOption,
-  parseMoney,
   type InvoiceBuyerType,
   type InvoiceRecord,
   type InvoiceTargetObject,
 } from './invoiceImportMockData';
 import { BULK_SEED_TARGETS } from './invoiceBulkDemoTargets';
+import type { EInvoiceGenerateRequest } from '../shared/InvoicePreviewModal';
 
 export type BulkField =
   | 'objectType'
@@ -29,7 +29,6 @@ export type BulkField =
   | 'address'
   | 'phone'
   | 'email'
-  | 'totalAmount'
   | 'paymentMethod';
 
 export type BulkValues = Record<BulkField, string>;
@@ -55,7 +54,6 @@ export const BULK_ISSUE_COLUMNS: BulkColumn[] = [
   { field: 'address', header: 'Địa chỉ', required: 'Có điều kiện', source: 'Địa chỉ xuất hóa đơn', note: 'Bắt buộc với Doanh nghiệp.' },
   { field: 'phone', header: 'Số điện thoại', required: 'Không', source: 'SĐT khách hàng', note: '10–11 số, bắt đầu bằng 0.' },
   { field: 'email', header: 'Email nhận hóa đơn', required: 'Không', source: 'Email nhận hóa đơn', note: 'Nhiều email cách nhau bằng dấu ;' },
-  { field: 'totalAmount', header: 'Tổng tiền thanh toán', required: 'Có', source: 'Số tiền phải thu', note: 'Số, VNĐ, > 0. Lệch số tiền phải thu → cảnh báo.' },
   { field: 'paymentMethod', header: 'Hình thức thanh toán', required: 'Không', source: 'Hình thức thanh toán', note: 'VD: Chuyển khoản/Tiền mặt.' },
 ];
 
@@ -77,6 +75,63 @@ export const splitVat = (total: number) => {
   const amount = Math.round(total / (1 + BULK_VAT_RATE));
   return { amount, tax: total - amount };
 };
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Tên dịch vụ trên hóa đơn theo loại đối tượng. */
+export const bulkItemName = (objectType: string, code: string) =>
+  objectType === 'PACKAGE_PURCHASE' ? `Gói dịch vụ cứu hộ - Mã mua gói ${code}` : `Dịch vụ cứu hộ - Mã đơn ${code}`;
+
+/** Nội dung hóa đơn mặc định của dòng: Thông tin người mua trên dòng + số tiền phải thu của đơn/gói. */
+export const buildBulkDraft = (line: Pick<BulkIssueLine, 'values' | 'target'>): EInvoiceGenerateRequest => {
+  const v = line.values;
+  const total = line.target?.payableAmount ?? 0;
+  return {
+    buyer: {
+      name: v.customerName,
+      idNumber: '',
+      company: v.buyerType === 'CORPORATE' ? v.orgName : '',
+      taxCode: v.buyerType === 'CORPORATE' ? v.taxCode : '',
+      budgetCode: '',
+      address: v.address,
+      phone: v.phone,
+      paymentMethod: v.paymentMethod,
+      email: v.email,
+    },
+    items: [
+      {
+        name: bulkItemName(v.objectType, v.objectCode),
+        unit: 'Lần',
+        quantity: 1,
+        unitPrice: round2(total / (1 + BULK_VAT_RATE)),
+        taxRate: Math.round(BULK_VAT_RATE * 100),
+      },
+    ],
+  };
+};
+
+/** Tiền của dòng: Theo nội dung đã chỉnh (draft), không có → Số tiền phải thu của đơn/gói. */
+export const lineMoney = (line: Pick<BulkIssueLine, 'draft' | 'target'>) => {
+  if (line.draft) {
+    const amount = Math.round(line.draft.items.reduce((s, it) => s + it.quantity * it.unitPrice, 0));
+    const tax = Math.round(line.draft.items.reduce((s, it) => s + (it.quantity * it.unitPrice * it.taxRate) / 100, 0));
+    return { amount, tax, total: amount + tax };
+  }
+  const total = line.target?.payableAmount ?? 0;
+  return { ...splitVat(total), total };
+};
+
+/** Ghi nội dung đã chỉnh lên các cột thông tin người mua của dòng. */
+export const applyDraftToValues = (values: BulkValues, d: EInvoiceGenerateRequest): BulkValues => ({
+  ...values,
+  customerName: d.buyer.name.trim(),
+  orgName: d.buyer.company.trim(),
+  taxCode: d.buyer.taxCode.trim(),
+  address: d.buyer.address.trim(),
+  phone: d.buyer.phone.trim(),
+  email: d.buyer.email.trim(),
+  paymentMethod: d.buyer.paymentMethod.trim(),
+});
 
 export const normalizeBulkValues = (raw: BulkValues): BulkValues => {
   const v = { ...raw };
@@ -102,7 +157,6 @@ export const valuesFromTarget = (t: InvoiceTargetObject): BulkValues => {
     address: t.address ?? '',
     phone: t.phone ?? '',
     email: t.email ?? '',
-    totalAmount: t.payableAmount ? String(t.payableAmount) : '',
     paymentMethod: t.paymentMethod ?? '',
   };
 };
@@ -149,6 +203,8 @@ export interface BulkIssueLine {
   invoiceCode?: string;
   issuedAt?: string;
   issuedBy?: string;
+  /** Nội dung hóa đơn kế toán đã chỉnh trên màn Xem trước. Không có → Dựng từ dòng + số tiền phải thu */
+  draft?: EInvoiceGenerateRequest;
 }
 
 export interface BulkIssueBatch {
@@ -278,14 +334,9 @@ export const validateBulkRow = (values: BulkValues, ctx: BulkValidateContext) =>
   if (values.email && !values.email.split(';').every((e) => EMAIL.test(e.trim())))
     errors.email = 'Sai định dạng email';
 
-  // Tiền
-  const total = values.totalAmount ? parseMoney(values.totalAmount) : null;
-  if (values.totalAmount) {
-    if (total === null) errors.totalAmount = 'Phải là số';
-    else if (total <= 0) errors.totalAmount = 'Phải lớn hơn 0';
-    else if (target && !errors.objectCode && target.payableAmount > 0 && Math.abs(total - target.payableAmount) > 1)
-      warnings.totalAmount = `Lệch số tiền phải thu (${formatMoney(target.payableAmount)})`;
-  }
+  // Tiền: Không nhập trên file, lấy theo số tiền phải thu của đơn/gói
+  if (target && !errors.objectCode && (target.payableAmount == null || target.payableAmount < 0))
+    errors.objectCode = target.type === 'RESCUE_ORDER' ? 'Đơn chưa có số tiền phải thu' : 'Gói chưa có số tiền thanh toán';
 
   return { errors, warnings, target, action, updateInvoiceId };
 };
@@ -330,8 +381,7 @@ export const buildIssuedInvoice = (
   batch: BulkIssueBatch,
   opts: { invoiceId: number; invoiceCode: string; sequence: number; secureId: string; at: string; by: string },
 ): InvoiceRecord => {
-  const total = parseMoney(line.values.totalAmount) ?? 0;
-  const { amount, tax } = splitVat(total);
+  const { amount, tax, total } = lineMoney(line);
   const target = line.target!;
   const day = opts.at.slice(0, 10);
   return {
@@ -409,7 +459,7 @@ export const MOCK_BULK_BATCHES: BulkIssueBatch[] = [
     step: 3,
     lines: [
       { ...seedLine('xb4-1', 2, S[8], 'PENDING'), dirty: true },
-      { ...seedLine('xb4-2', 3, S[9], 'PENDING'), values: { ...valuesFromTarget(S[9]), customerName: '', totalAmount: '' }, dirty: true },
+      { ...seedLine('xb4-2', 3, S[9], 'PENDING'), values: { ...valuesFromTarget(S[9]), customerName: '' }, dirty: true },
     ],
   },
   {

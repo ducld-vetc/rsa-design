@@ -48,7 +48,16 @@ interface InvoicePreviewModalProps {
   taxCode?: string;
   invoiceEmail?: string;
   mode?: 'preview' | 'export' | 'adjust' | 'replace';
-  onConfirmExport?: () => void;
+  /** Nhận nội dung hóa đơn đang hiển thị (đã chỉnh sửa) khi ấn nút xác nhận. */
+  onConfirmExport?: (payload: EInvoiceGenerateRequest) => void;
+  /**
+   * Dữ liệu ban đầu của form. Truyền vào → dùng đúng các giá trị này (không điền dữ liệu mẫu).
+   * Dùng cho Xuất hóa đơn hàng loạt: lấy theo dòng của lượt.
+   */
+  initialBuyer?: Partial<EInvoiceGenerateRequest['buyer']>;
+  initialItems?: EInvoiceGenerateRequest['items'];
+  /** Dòng mô tả dưới tiêu đề (thay mô tả mặc định). */
+  subtitle?: string;
   isExporting?: boolean;
   /**
    * Gọi hệ thống eInvoice bên ngoài để gen file preview/xuất.
@@ -138,6 +147,9 @@ const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
   onConfirmExport,
   isExporting = false,
   onGenerateFile,
+  initialBuyer,
+  initialItems,
+  subtitle,
 }) => {
   const [buyerName, setBuyerName] = useState('');
   const [buyerIdNumber, setBuyerIdNumber] = useState('');
@@ -162,6 +174,31 @@ const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    if (initialBuyer) {
+      setBuyerName(initialBuyer.name ?? '');
+      setBuyerIdNumber(initialBuyer.idNumber ?? '');
+      setBuyerCompany(initialBuyer.company ?? '');
+      setBuyerTaxCode(initialBuyer.taxCode ?? '');
+      setBuyerBudgetCode(initialBuyer.budgetCode ?? '');
+      setBuyerAddress(initialBuyer.address ?? '');
+      setBuyerPhone(initialBuyer.phone ?? '');
+      setBuyerEmail(initialBuyer.email ?? '');
+      setPaymentMethod(initialBuyer.paymentMethod || 'Chuyển khoản');
+      setItems(
+        initialItems?.length
+          ? initialItems.map((it, i) => ({ ...it, id: `line-${i + 1}` }))
+          : buildInitialItems(),
+      );
+      setIsGenerating(false);
+      setGenerateError('');
+      setPreviewFileUrl(null);
+      setPreviewFileName('');
+      setFormDirty(false);
+      setPriceDrafts({});
+      setQtyDrafts({});
+      setTaxDrafts({});
+      return;
+    }
     const isBusiness = customerType === 'Doanh nghiệp';
     setBuyerName(customerName || 'Trần Thị Thanh Phượng');
     setBuyerIdNumber('079185012345');
@@ -326,7 +363,9 @@ const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
           <div className="min-w-0">
             <h3 className="text-sm font-bold text-gray-800">{titleLabel}</h3>
             <p className="text-[11px] font-medium text-gray-500">
-              {moneyLocked
+              {subtitle
+                ? subtitle
+                : moneyLocked
                 ? 'Chỉ chỉnh thông tin không liên quan tiền. SL / đơn giá / thuế bị khóa.'
                 : mode === 'replace'
                   ? 'Thay thế toàn bộ hóa đơn đã xuất — có thể sửa cả thông tin tiền tệ.'
@@ -355,7 +394,7 @@ const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
             {mode === 'export' || mode === 'adjust' || mode === 'replace' ? (
               <button
                 type="button"
-                onClick={onConfirmExport}
+                onClick={() => onConfirmExport?.(buildPayload())}
                 disabled={isExporting || !previewFileUrl || needsRegen || isGenerating}
                 title={
                   !previewFileUrl || needsRegen

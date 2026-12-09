@@ -1,4 +1,4 @@
-"""Sinh storage XHTML cho trang Confluence "c. Import hóa đơn" (con của 5.1.1.3 Quản lý thanh toán).
+"""Sinh storage XHTML cho trang Confluence "c. Hóa đơn" (Tên cũ: c. Import hóa đơn) (con của 5.1.1.3 Quản lý thanh toán).
 Chạy: python3 build.py → import-hoa-don.storage.xhtml
 Attachment cần upload cùng trang: public/templates/mau_import_hoa_don.xlsx, public/templates/demo_import_hoa_don_50.xlsx,
 public/templates/mau_xuat_hoa_don_hang_loat.xlsx, public/templates/demo_xuat_hoa_don_hang_loat.xlsx
@@ -49,7 +49,7 @@ def reference():
                                       '<p>45 dòng hợp lệ (1 dòng ghi đè hóa đơn lỗi, 1 dòng Điều chỉnh), 5 dòng lỗi</p>')]),
         row(['File mẫu xuất hàng loạt', Raw(f'<p>{attach(bulk.BULK_TEMPLATE_FILE)}</p>')]),
         row(['File demo xuất hàng loạt', Raw(f'<p>{attach(bulk.BULK_DEMO_FILE)}</p>'
-                                              '<p>26 dòng: 17 hợp lệ (1 ghi đè, 1 lệch tiền), 9 lỗi (6 lỗi sửa được bằng Lấy thông tin)</p>')]),
+                                              '<p>26 dòng: 17 hợp lệ (1 ghi đè), 9 lỗi (6 lỗi sửa được bằng Lấy thông tin)</p>')]),
         row(['Xuất hóa đơn tự động', Raw(f'<p>{page_link("3.2 Xuất hóa đơn (Ecom)")}</p>'
                                          f'<p>{page_link("g. Xuất hóa đơn (Khách hàng)")}</p>')]),
     ], widths=[200, 560], width=760)
@@ -141,11 +141,13 @@ DD_COLUMNS = {
         ('id', 'bigserial', 'N', 'Khóa chính', NEW),
         ('batch_id', 'bigint', 'N', 'Lượt xuất → invoice_bulk_batch', NEW),
         ('excel_row', 'int', 'N', 'Số dòng trên Excel', NEW),
-        ('raw_values', 'jsonb', 'N', 'Giá trị 11 cột (Đã sửa trên màn hình)', NEW),
+        ('raw_values', 'jsonb', 'N', 'Giá trị 10 cột (Đã sửa trên màn hình, gồm phần chỉnh trên Xem trước)', NEW),
         ('rescue_order_v2_id', 'bigint', 'Y', 'Đơn cứu hộ → rescue_order_v2. Unique khi status in (READY, ISSUING, FAILED)', NEW),
         ('purchase_id', 'bigint', 'Y', 'Gói cứu hộ → package_purchase. Unique khi status in (READY, ISSUING, FAILED)', NEW),
         ('action', 'varchar(10)', 'Y', 'INSERT / UPDATE', NEW),
         ('update_invoice_id', 'bigint', 'Y', 'Hóa đơn lỗi sẽ ghi đè → invoice', NEW),
+        ('payable_amount', 'bigint', 'Y', 'Số tiền phải thu của đơn/gói, lấy lúc kiểm tra. Dùng làm tổng tiền khi chưa chỉnh trên Xem trước', NEW),
+        ('invoice_content', 'jsonb', 'Y', 'Nội dung hóa đơn đã chỉnh trên Xem trước: Người mua + danh sách dòng hàng (Tên, ĐVT, SL, Đơn giá, Thuế suất)', NEW),
         ('status', 'varchar(20)', 'N', 'PENDING / READY / ISSUING / ISSUED / FAILED / EXPIRED', NEW),
         ('message', 'text', 'Y', 'Lý do thất bại', NEW),
         ('invoice_id', 'bigint', 'Y', 'Hóa đơn đã tạo / ghi đè → invoice', NEW),
@@ -535,6 +537,7 @@ def invoice_tab():
 def page():
     rev = revision([
         ('2026-12-04', 'v.1', 'Khởi tạo tài liệu', False),
+        ('2026-12-07', 'v.2', 'Bổ sung nghiệp vụ multiple invoice với luồng mua gói cứu hộ', False),
     ])
     return (rev + reference() + overview() + permission() + flow() + screen_list()
             + template_section() + validation_section() + data_logic()

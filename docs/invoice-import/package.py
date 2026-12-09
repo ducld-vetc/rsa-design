@@ -1,4 +1,4 @@
-"""Mục 4 của trang c. Import hóa đơn: Hóa đơn Gói cứu hộ lưu nhiều bản ghi (Giống Đơn cứu hộ).
+"""Mục 4 của trang c. Hóa đơn: Hóa đơn Gói cứu hộ lưu nhiều bản ghi (Giống Đơn cứu hộ).
 Được build.py import. Bản phân tích đầy đủ (có phần kỹ thuật): rsa-docs/docs/package/analysis-package-invoice-multi-record.md
 """
 import os

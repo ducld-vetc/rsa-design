@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Eye,
   FileSpreadsheet,
+  FileText,
   Search,
   Send,
   ShieldCheck,
@@ -19,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import AppSelect from '../shared/AppSelect';
+import InvoicePreviewModal, { type EInvoiceGenerateRequest } from '../shared/InvoicePreviewModal';
 import { CombinedSearchBar } from './rescue-partner-admin/adminUi';
 import {
   BUYER_TYPE_OPTIONS,
@@ -26,7 +28,6 @@ import {
   OBJECT_TYPE_OPTIONS,
   formatMoney,
   labelOf,
-  parseMoney,
   type InvoiceRecord,
 } from '../data/invoiceImportMockData';
 import {
@@ -36,8 +37,9 @@ import {
   BULK_HOLD_MS,
   BULK_ISSUE_COLUMNS,
   BULK_LINE_STATUS,
-  BULK_VAT_RATE,
+  applyDraftToValues,
   batchStatus,
+  buildBulkDraft,
   buildIssuedInvoice,
   buildReservations,
   bulkHasError,
@@ -45,9 +47,9 @@ import {
   effectiveLineStatus,
   emptyBulkValues,
   formatRemain,
+  lineMoney,
   normalizeBulkValues,
   randomSecureId,
-  splitVat,
   stampOf,
   validateBulkAll,
   validateBulkRow,
@@ -90,10 +92,6 @@ const displayValue = (f: BulkField, value: string) => {
   if (!value) return '—';
   const options = SELECT_FIELDS[f];
   if (options) return labelOf(options, value);
-  if (f === 'totalAmount') {
-    const n = parseMoney(value);
-    return n === null ? value : formatMoney(n);
-  }
   return value;
 };
 
@@ -121,47 +119,6 @@ const STEP4_COLUMNS: Array<{ key: string; label: string; align?: 'right' | 'cent
   { key: 'issuedBy', label: 'Người xuất', width: 'min-w-[90px]' },
   { key: 'note', label: 'Ghi chú', width: 'min-w-[260px]' },
 ];
-
-const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-
-/**
- * Mock bản thể hiện hóa đơn (HTML) để mở ở tab mới.
- * Thực tế: Chờ xuất → gọi phần mềm hóa đơn sinh file preview (PDF) rồi mở fileUrl; Đã xuất → mở invoice_link.
- */
-const buildPreviewHtml = (l: BulkIssueLine, statusLabel: string) => {
-  const total = parseMoney(l.values.totalAmount) ?? 0;
-  const { amount, tax } = splitVat(total);
-  const corporate = l.values.buyerType === 'CORPORATE';
-  const item =
-    l.values.objectType === 'PACKAGE_PURCHASE'
-      ? `Gói dịch vụ cứu hộ - Mã mua gói ${l.values.objectCode}`
-      : `Dịch vụ cứu hộ - Mã đơn ${l.values.objectCode}`;
-  const info: Array<[string, string]> = [
-    ['Đơn vị bán', 'VETC (theo cấu hình đơn vị bán trên phần mềm hóa đơn)'],
-    ['Họ tên người mua', l.values.customerName],
-    ...(corporate ? ([['Tên đơn vị', l.values.orgName], ['Mã số thuế', l.values.taxCode]] as Array<[string, string]>) : []),
-    ['Địa chỉ', l.values.address || '—'],
-    ['Số điện thoại', l.values.phone || '—'],
-    ['Email nhận hóa đơn', l.values.email || '—'],
-    ['Hình thức thanh toán', l.values.paymentMethod || '—'],
-  ];
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Preview hóa đơn ${esc(l.values.objectCode)}</title>
-<style>body{font-family:system-ui,sans-serif;background:#f3f4f6;margin:0;padding:32px;color:#374151}
-.paper{max-width:760px;margin:auto;background:#fff;border:1px solid #e5e7eb;padding:40px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
-.draft{color:#b45309;background:#fffbeb;border:1px solid #fde68a;padding:6px 10px;border-radius:4px;font-size:12px;margin-bottom:16px}
-h1{text-align:center;font-size:20px;margin:0}.sub{text-align:center;font-size:12px;color:#6b7280;margin:4px 0}
-.grid{display:grid;grid-template-columns:180px 1fr;gap:4px 12px;font-size:13px;margin-top:20px}.grid span:nth-child(odd){color:#6b7280}
-table{width:100%;border-collapse:collapse;margin-top:20px;font-size:13px}th,td{border:1px solid #d1d5db;padding:6px 8px}th{background:#f9fafb}
-.r{text-align:right}.c{text-align:center}.sum{margin-left:auto;width:300px;font-size:13px;margin-top:12px}.sum div{display:flex;justify-content:space-between;padding:2px 0}
-.tot{border-top:1px solid #d1d5db;font-weight:700;margin-top:4px;padding-top:6px!important}</style></head><body><div class="paper">
-<div class="draft">Bản xem trước · ${esc(statusLabel)} · Số hóa đơn được cấp khi phần mềm hóa đơn ký</div>
-<h1>HÓA ĐƠN GIÁ TRỊ GIA TĂNG</h1><p class="sub">(Bản thể hiện của hóa đơn điện tử)</p><p class="sub">Ký hiệu: <b>1C26TAA</b> · Số: <b>Cấp khi ký</b></p>
-<div class="grid">${info.map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}</div>
-<table><thead><tr><th>STT</th><th>Tên hàng hóa, dịch vụ</th><th>ĐVT</th><th>SL</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th></tr></thead>
-<tbody><tr><td class="c">1</td><td>${esc(item)}</td><td class="c">Lần</td><td class="c">1</td><td class="r">${formatMoney(amount)}</td><td class="r">${formatMoney(amount)}</td></tr></tbody></table>
-<div class="sum"><div><span>Cộng tiền hàng</span><span>${formatMoney(amount)}</span></div><div><span>Thuế GTGT (${Math.round(BULK_VAT_RATE * 100)}%)</span><span>${formatMoney(tax)}</span></div>
-<div class="tot"><span>Tổng tiền thanh toán</span><span>${formatMoney(total)} đ</span></div></div></div></body></html>`;
-};
 
 const SectionHeader = ({ title, icon }: { title: string; icon?: React.ReactNode }) => (
   <div className="bg-vetc-green text-white px-4 py-2 flex items-center space-x-2 font-bold text-sm uppercase tracking-wide">
@@ -211,6 +168,8 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
   const [rowNotice, setRowNotice] = useState<Record<string, string>>({});
+  /** Dòng đang mở màn Xem trước hóa đơn (bước 4) */
+  const [previewLineId, setPreviewLineId] = useState<string | null>(null);
 
   const [fCode, setFCode] = useState('');
   const [fStatus, setFStatus] = useState('');
@@ -453,7 +412,8 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
     flash(`Kiểm tra xong ${res.length} dòng. Có 24 giờ để xuất, hết hạn lúc ${stampOf(at + BULK_HOLD_MS)}.`);
   };
 
-  // ------------------------------------------------------------------ bước 4: preview (tab mới)
+  // ------------------------------------------------------------------ bước 4: xem trước / chỉnh sửa
+  /** Đã xuất → Mở link tra cứu. Còn lại → Màn Xem trước hóa đơn (Giống Xuất hóa đơn trên chi tiết Đơn cứu hộ). */
   const openPreview = (l: BulkIssueLine) => {
     if (!batch) return;
     const ls = effectiveLineStatus(l, batch, now);
@@ -462,13 +422,17 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
       window.open(inv.invoiceLink, '_blank', 'noopener,noreferrer');
       return;
     }
-    const url = URL.createObjectURL(new Blob([buildPreviewHtml(l, BULK_LINE_STATUS[ls].label)], { type: 'text/html' }));
-    window.open(url, '_blank');
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    setPreviewLineId(l.id);
+  };
+
+  /** Xuất từ màn Xem trước: Lưu nội dung đã chỉnh lên dòng rồi xuất đúng dòng đó. */
+  const issueFromPreview = (lineId: string, draft: EInvoiceGenerateRequest) => {
+    setPreviewLineId(null);
+    issue([lineId], new Map([[lineId, draft]]));
   };
 
   // ------------------------------------------------------------------ bước 4: xuất
-  const issue = (lineIds: string[]) => {
+  const issue = (lineIds: string[], drafts: Map<string, EInvoiceGenerateRequest> = new Map()) => {
     if (!batch) return;
     if (batch.expiresAt && Date.now() > batch.expiresAt) {
       flash('Lượt xuất đã hết hạn, không thể xuất.');
@@ -481,8 +445,16 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
     const planned = new Map<string, InvoiceRecord>();
     const failed = new Map<string, string>();
 
+    const edited = new Map<string, BulkIssueLine>();
     batch.lines
       .filter((l) => lineIds.includes(l.id) && l.status === 'READY')
+      .map((l) => {
+        const d = drafts.get(l.id);
+        if (!d) return l;
+        const next = { ...l, draft: d, values: applyDraftToValues(l.values, d) };
+        edited.set(l.id, next);
+        return next;
+      })
       .forEach((l) => {
         // Kiểm tra lại với bảng invoice — cùng logic như Import
         const res = validateBulkRow(normalizeBulkValues(l.values), ctx);
@@ -509,13 +481,14 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
 
     patchBatch(batch.id, (b) => ({
       ...b,
-      lines: b.lines.map((l) =>
-        failed.has(l.id)
+      lines: b.lines.map((orig) => {
+        const l = edited.get(orig.id) ?? orig;
+        return failed.has(l.id)
           ? { ...l, status: 'FAILED', message: failed.get(l.id) }
           : planned.has(l.id)
             ? { ...l, status: 'ISSUING' }
-            : l,
-      ),
+            : l;
+      }),
     }));
     setSelected(new Set());
     setConfirmIds(null);
@@ -776,7 +749,7 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
           />
         ) : (
           <input
-            className={`${inputClass} ${tone} ${f === 'totalAmount' ? 'text-right' : ''}`}
+            className={`${inputClass} ${tone}`}
             value={row.values[f]}
             title={err || warn || BULK_FIELD_TO_HEADER[f]}
             onChange={(e) => patchLine(row.id, f, e.target.value)}
@@ -876,7 +849,8 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
               <ul className="px-5 py-2 text-xs text-gray-600 list-disc space-y-1">
                 <li>Mỗi dòng là 1 đơn/gói cần xuất hóa đơn Gốc. Có thể chỉ nhập Loại đối tượng + Mã, rồi ấn "Lấy thông tin" ở bước Kiểm tra.</li>
                 <li>Đơn phải Hoàn thành, gói phải đã thanh toán, chưa có hóa đơn Gốc đã ký và không nằm trong lượt xuất khác còn hạn.</li>
-                <li>Tiền trước thuế và thuế GTGT do hệ thống tự tính từ Tổng tiền.</li>
+                <li>Không nhập số tiền. Hệ thống lấy theo số tiền phải thu của đơn/gói, tự tính tiền trước thuế và thuế GTGT.</li>
+                <li>Cần chỉnh thông tin / số tiền trên hóa đơn → Ấn Xem trước ở bước Xuất hóa đơn, sửa rồi xuất.</li>
                 <li>Kiểm tra xong (sang bước Xuất) thì có 24 giờ để xuất. Dòng chưa xuất sẽ tự chuyển Hết hạn.</li>
               </ul>
             </div>
@@ -928,7 +902,7 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
                       {l.excelRow}
                     </td>
                     {BULK_FIELDS.map((f) => (
-                      <td key={f} className={`px-3 py-2 border-r border-t ${colWidth(f)} ${f === 'totalAmount' ? 'text-right' : ''} ${l.values[f] ? 'text-gray-800' : 'text-gray-300'}`}>
+                      <td key={f} className={`px-3 py-2 border-r border-t ${colWidth(f)} ${l.values[f] ? 'text-gray-800' : 'text-gray-300'}`}>
                         {displayValue(f, l.values[f])}
                       </td>
                     ))}
@@ -1059,6 +1033,7 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
                       {c.required === 'Có' && <span className="text-red-500">*</span>}
                     </th>
                   ))}
+                  <th className="px-3 py-2 text-right font-bold border-r whitespace-nowrap" title="Số tiền phải thu của đơn/gói">Tổng tiền (Hệ thống)</th>
                   <th className="px-3 py-2 text-right font-bold border-r whitespace-nowrap">Trước thuế (tự tính)</th>
                   <th className="px-3 py-2 text-right font-bold whitespace-nowrap">Thuế GTGT (tự tính)</th>
                 </tr>
@@ -1070,8 +1045,7 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
                   const warn = !unchecked && !invalid && bulkHasWarning(row);
                   const isSel = selected.has(row.id);
                   const bg = isSel ? 'bg-blue-50' : unchecked ? 'bg-gray-50' : invalid ? 'bg-red-50' : warn ? 'bg-amber-50' : 'bg-white';
-                  const total = parseMoney(row.values.totalAmount);
-                  const vat = total && total > 0 ? splitVat(total) : null;
+                  const vat = !unchecked && row.target ? lineMoney(row) : null;
                   return (
                     <tr key={row.id} className={`align-top ${bg}`}>
                       <td className={`px-3 py-2 text-center w-10 min-w-10 max-w-10 border-r border-t sticky left-0 z-20 ${bg}`}>
@@ -1124,6 +1098,7 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
                           {renderEditCell(row, f)}
                         </td>
                       ))}
+                      <td className="px-3 py-2 border-r border-t text-right font-bold text-gray-800">{vat ? formatMoney(vat.total) : '—'}</td>
                       <td className="px-3 py-2 border-r border-t text-right text-gray-600">{vat ? formatMoney(vat.amount) : '—'}</td>
                       <td className="px-3 py-2 border-t text-right text-gray-600">{vat ? formatMoney(vat.tax) : '—'}</td>
                     </tr>
@@ -1131,7 +1106,7 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
                 })}
                 {visibleChecked.length === 0 && (
                   <tr>
-                    <td colSpan={BULK_FIELDS.length + 6} className="px-3 py-8 text-center text-gray-400 border-t">
+                    <td colSpan={BULK_FIELDS.length + 7} className="px-3 py-8 text-center text-gray-400 border-t">
                       {lines3.length ? 'Không có dòng lỗi/cảnh báo/chưa kiểm tra' : 'Lượt không còn dòng nào — tải lại file'}
                     </td>
                   </tr>
@@ -1226,8 +1201,7 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
                 <tbody>
                   {batch.lines.map((l, i) => {
                     const ls = effectiveLineStatus(l, batch, now);
-                    const total = parseMoney(l.values.totalAmount) ?? 0;
-                    const vat = splitVat(total);
+                    const vat = lineMoney(l);
                     const inv = l.invoiceId ? invoices.find((x) => x.invoiceId === l.invoiceId) : undefined;
                     const bg = ls === 'FAILED' ? 'bg-red-50' : i % 2 ? 'bg-gray-50' : 'bg-white';
                     const corporate = l.values.buyerType === 'CORPORATE';
@@ -1247,7 +1221,7 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
                       paymentMethod: l.values.paymentMethod || '—',
                       amount: formatMoney(vat.amount),
                       tax: formatMoney(vat.tax),
-                      total: <span className="font-bold">{formatMoney(total)}</span>,
+                      total: <span className="font-bold">{formatMoney(vat.total)}</span>,
                       invoiceNo:
                         ls === 'ISSUED' ? (
                           <span className="inline-flex items-center gap-1 font-bold text-gray-800">
@@ -1271,6 +1245,8 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
                           <span className="text-red-600 font-semibold">{l.message}</span>
                         ) : ls === 'EXPIRED' ? (
                           <span className="text-gray-500">Quá 24 giờ chưa xuất</span>
+                        ) : ls === 'READY' && l.draft ? (
+                          <span className="text-blue-600">Đã chỉnh sửa trên Xem trước</span>
                         ) : (
                           '—'
                         ),
@@ -1296,9 +1272,9 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
                               type="button"
                               onClick={() => openPreview(l)}
                               className="inline-flex h-7 w-7 items-center justify-center rounded border bg-white border-blue-200 text-blue-600 hover:bg-blue-50"
-                              title={ls === 'ISSUED' ? 'Mở hóa đơn đã xuất (tab mới)' : 'Preview hóa đơn (tab mới)'}
+                              title={ls === 'ISSUED' ? 'Mở hóa đơn đã xuất (tab mới)' : ls === 'READY' ? 'Xem trước, chỉnh sửa và xuất hóa đơn' : 'Xem trước hóa đơn'}
                             >
-                              <Eye size={14} />
+                              {ls === 'ISSUED' ? <Eye size={14} /> : <FileText size={14} />}
                             </button>
                             <button
                               type="button"
@@ -1341,7 +1317,7 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
             </div>
             {(() => {
               const ls = batch.lines.filter((l) => confirmIds.includes(l.id));
-              const sum = ls.reduce((s, l) => s + (parseMoney(l.values.totalAmount) ?? 0), 0);
+              const sum = ls.reduce((s, l) => s + lineMoney(l).total, 0);
               const overwrite = ls.filter((l) => l.action === 'UPDATE').length;
               return (
                 <div className="px-4 py-4 space-y-2 text-sm text-gray-700">
@@ -1368,6 +1344,28 @@ const InvoiceBulkIssue: React.FC<Props> = ({ currentUser, invoices, setInvoices,
           </div>
         </div>
       )}
+      {/* ---------------- XEM TRƯỚC HÓA ĐƠN (Giống Xuất hóa đơn trên chi tiết Đơn cứu hộ) ---------------- */}
+      {batch &&
+        (() => {
+          const l = batch.lines.find((x) => x.id === previewLineId);
+          if (!l) return null;
+          const ls = effectiveLineStatus(l, batch, now);
+          const draft = l.draft ?? buildBulkDraft(l);
+          return (
+            <InvoicePreviewModal
+              isOpen
+              onClose={() => setPreviewLineId(null)}
+              customerType={l.values.buyerType === 'CORPORATE' ? 'Doanh nghiệp' : 'Cá nhân'}
+              mode={ls === 'READY' ? 'export' : 'preview'}
+              initialBuyer={draft.buyer}
+              initialItems={draft.items}
+              subtitle={`Lượt ${batch.batchCode} · Dòng ${l.excelRow} · ${l.values.objectCode} — ${
+                ls === 'READY' ? 'Sửa thông tin → Preview → Xuất hóa đơn' : BULK_LINE_STATUS[ls].label
+              }`}
+              onConfirmExport={(payload) => issueFromPreview(l.id, payload)}
+            />
+          );
+        })()}
     </div>
   );
 };

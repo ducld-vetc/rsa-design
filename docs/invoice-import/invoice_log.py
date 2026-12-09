@@ -1,4 +1,4 @@
-"""Mục 5 của trang c. Import hóa đơn: Ghi nhật ký mỗi lần gọi phần mềm hóa đơn (invoice_log).
+"""Mục 5 của trang c. Hóa đơn: Ghi nhật ký mỗi lần gọi phần mềm hóa đơn (invoice_log).
 Được build.py import. Áp dụng cho XH-4 (Xuất hàng loạt), GH-5, GH-6, GH-8 (Gói) và trang 3.2.1 Điều chỉnh giảm.
 """
 import os

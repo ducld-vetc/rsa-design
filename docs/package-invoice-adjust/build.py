@@ -82,7 +82,7 @@ def logic():
         row(['1', 'Nguyên tắc',
              ['Hóa đơn gói lưu nhiều bản ghi, giống Đơn cứu hộ\n'
               'Điều chỉnh giảm tạo bản ghi Điều chỉnh (ADJUST) riêng, không ghi đè lên bản gốc',
-              Raw(f'<p>Chi tiết mô hình: {page_link("c. Import hóa đơn")} → Mục 4. Hóa đơn Gói cứu hộ — Lưu nhiều bản ghi</p>')]], hl=True),
+              Raw(f'<p>Chi tiết mô hình: {page_link("c. Hóa đơn")} → Mục 4. Hóa đơn Gói cứu hộ — Lưu nhiều bản ghi</p>')]], hl=True),
         row(['2', 'Chọn gói (Job)',
              ['Gói đã hủy, cờ invoice_cancelled = true, có hóa đơn SIGNED\n'
               'Nhận gói → Đặt ngay invoice_cancelled = false. Gói xử lý lỗi → Đặt lại true để lần sau chạy tiếp',
@@ -127,7 +127,7 @@ def logic():
                   ['message', 'Lỗi: Thông báo trả ra giao diện. Hết thời gian chờ: "Hết thời gian chờ phần mềm hóa đơn"', 'Có'],
                   ['executed_time, created_at, updated_at', 'Thời gian gọi (ms), thời điểm gửi, thời điểm nhận kết quả', 'Có'],
               ]),
-              'Quy tắc chung: c. Import hóa đơn → Mục 5. Nhật ký gọi phần mềm hóa đơn']], hl=True),
+              'Quy tắc chung: c. Hóa đơn → Mục 5. Nhật ký gọi phần mềm hóa đơn']], hl=True),
     ], widths=[45, 220, 900], width=1165)
 
 

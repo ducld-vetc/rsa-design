@@ -9,13 +9,14 @@ Ghi ra:
   - data/invoiceBulkDemoTargets.ts                     (đơn/gói mock để file demo khớp hệ thống)
 
 Cột phải khớp BULK_ISSUE_COLUMNS trong data/invoiceBulkIssueMockData.ts.
+Không có cột tiền: Số tiền lấy theo số tiền phải thu của đơn/gói trên hệ thống.
 
 Cơ cấu 26 dòng demo:
   - 15 dòng đầy đủ thông tin, hợp lệ
   - 4 dòng chỉ có Loại + Mã → lỗi "Bắt buộc nhập", ấn Lấy thông tin để sửa
   - 1 dòng Doanh nghiệp thiếu Mã số thuế + Địa chỉ → Lấy thông tin để sửa
   - 1 dòng email sai định dạng
-  - 1 dòng tổng tiền lệch số tiền phải thu → cảnh báo
+  - 1 dòng gói cứu hộ đầy đủ thông tin, hợp lệ
   - 1 dòng đơn có hóa đơn tự động FAILED (RS12609160010) → cảnh báo ghi đè
   - 1 dòng đơn đã có hóa đơn gốc đã ký (RS12608100015) → lỗi, phải xóa dòng
   - 1 dòng đơn đang xử lý (RS12608220046) → lỗi
@@ -50,7 +51,6 @@ COLUMNS = [
     ("Địa chỉ", "Có điều kiện", "Địa chỉ xuất hóa đơn", "Bắt buộc với Doanh nghiệp.", 36, "text"),
     ("Số điện thoại", "Không", "SĐT khách hàng", "10–11 số, bắt đầu bằng 0.", 14, "text"),
     ("Email nhận hóa đơn", "Không", "Email nhận hóa đơn", "Nhiều email cách nhau bằng dấu ;", 28, "text"),
-    ("Tổng tiền thanh toán", "Có", "Số tiền phải thu", "Số, VNĐ, > 0. Lệch số tiền phải thu → cảnh báo.", 18, "money"),
     ("Hình thức thanh toán", "Không", "Hình thức thanh toán", "VD: Chuyển khoản/Tiền mặt.", 22, "text"),
 ]
 
@@ -121,12 +121,12 @@ def full_row(t):
         "Đơn cứu hộ" if t["type"] == "RESCUE_ORDER" else "Gói cứu hộ", t["code"],
         "Doanh nghiệp" if t["buyerType"] == "CORPORATE" else "Cá nhân",
         t["customerName"], t["orgName"], t["taxCode"], t["address"], t["phone"], t["email"],
-        t["payableAmount"], t["paymentMethod"],
+        t["paymentMethod"],
     ]
 
 
 def code_only(t):
-    return ["Đơn cứu hộ" if t["type"] == "RESCUE_ORDER" else "Gói cứu hộ", t["code"]] + [""] * 9
+    return ["Đơn cứu hộ" if t["type"] == "RESCUE_ORDER" else "Gói cứu hộ", t["code"]] + [""] * 8
 
 
 # Seed: đơn/gói dùng cho các lượt xuất mẫu trên màn hình (không nằm trong file demo)
@@ -153,15 +153,13 @@ r[8] = "khachhang.gmail.com"
 rows.append(r)                                     # email sai
 
 t = add_target("PACKAGE_PURCHASE", corporate=False, base_id=31000)
-r = full_row(t)
-r[9] = t["payableAmount"] + 50000
-rows.append(r)                                     # lệch tiền → cảnh báo
+rows.append(full_row(t))                           # gói hợp lệ
 
 rows.append(["Đơn cứu hộ", "RS12609160010", "Cá nhân", "Đỗ Minh Tuấn", "", "", "", "0912345678",
-             "dominhtuan@gmail.com", 700000, "Chuyển khoản"])  # ghi đè HĐ FAILED
+             "dominhtuan@gmail.com", "Chuyển khoản"])  # ghi đè HĐ FAILED
 rows.append(["Đơn cứu hộ", "RS12608100015", "Cá nhân", "Lê Hoàng Long", "", "", "", "0987654321",
-             "", 850000, "Chuyển khoản"])          # đã có HĐ gốc đã ký
-rows.append(["Đơn cứu hộ", "RS12608220046", "Cá nhân", "Phạm Quốc Huy", "", "", "", "", "", 600000, ""])  # đang xử lý
+             "", "Chuyển khoản"])          # đã có HĐ gốc đã ký
+rows.append(["Đơn cứu hộ", "RS12608220046", "Cá nhân", "Phạm Quốc Huy", "", "", "", "", "", ""])  # đang xử lý
 
 # Xáo để dòng lỗi không dồn cuối; dòng 2 (dòng đầu sau header) giữ là dòng hợp lệ đầu tiên
 head, rest = rows[0], rows[1:]
@@ -232,7 +230,7 @@ def build_workbook(data_rows):
         "2. Cột xanh lá = bắt buộc, cam = bắt buộc với Doanh nghiệp, xám = không bắt buộc.",
         "3. Có thể chỉ nhập Loại đối tượng + Mã, sau đó ấn \"Lấy thông tin\" trên màn Kiểm tra để hệ thống tự điền thông tin từ đơn/gói.",
         "4. Gói phải đã thanh toán, chưa có hóa đơn Gốc đã ký và không nằm trong lượt xuất khác đang chờ.",
-        "5. Tiền trước thuế và thuế GTGT do hệ thống tự tính từ Tổng tiền theo thuế suất của dịch vụ.",
+        "5. Không nhập số tiền. Hệ thống lấy theo số tiền phải thu của đơn/gói, tự tính tiền trước thuế và thuế GTGT. Cần sửa → Ấn Xem trước ở bước Xuất hóa đơn để chỉnh rồi xuất.",
         "6. Còn lỗi thì không qua được bước Xuất. Tải file lỗi về sửa rồi tải lại, hoặc sửa trực tiếp trên màn hình.",
         "7. Sau khi kiểm tra xong, các dòng chưa xuất có 24 giờ để xuất. Quá hạn sẽ tự chuyển Hết hạn, phải import lại.",
     ]
