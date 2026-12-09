@@ -55,6 +55,8 @@ import {
   Wrench,
   X
 } from 'lucide-react';
+import { MessageCircle as ZaloChatIcon } from 'lucide-react';
+import { activateChatForOrder, isOrderTerminal, setOrderContext } from '../data/zaloChatStore';
 import ImageUploadSection from '../shared/ImageUploadSection';
 import RescueVehicleCameraSection from '../shared/RescueVehicleCameraSection';
 import RescueOrderLocationSection from '../shared/RescueOrderLocationSection';
@@ -1865,6 +1867,28 @@ const GuestOrderDetails: React.FC<{
     setVehiclePlate(navState.plate);
     setMapAddress(navState.address);
   }, [navState]);
+
+  /* Cho widget Chat Zalo biết đơn & khách đang mở */
+  useEffect(() => {
+    setOrderContext({ orderId: displayOrderId, phone: customerPhone, name: customerName, status: currentStatus });
+  }, [displayOrderId, customerPhone, customerName, currentStatus]);
+  const [zaloChatNotice, setZaloChatNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    if (!zaloChatNotice) return;
+    const t = window.setTimeout(() => setZaloChatNotice(null), 3500);
+    return () => window.clearTimeout(t);
+  }, [zaloChatNotice]);
+  const handleActivateZaloChat = () => {
+    const result = activateChatForOrder({
+      orderId: displayOrderId,
+      phone: customerPhone,
+      name: customerName,
+      status: currentStatus,
+    });
+    if ('error' in result) setZaloChatNotice({ ok: false, text: result.error });
+    else if (result.startedSession) setZaloChatNotice({ ok: true, text: `Đã bắt đầu phiên chat cho đơn ${displayOrderId}` });
+  };
+  useEffect(() => () => setOrderContext(null), []);
   const [ratingHistories, setRatingHistories] = useState(INITIAL_RATING_HISTORIES);
   const [ratingHistoryModal, setRatingHistoryModal] = useState<{
     isOpen: boolean;
@@ -2734,6 +2758,30 @@ const GuestOrderDetails: React.FC<{
                         time={customerUpdateCompletedAt}
                         onClick={() => scrollToSection('general')}
                       />
+                    )}
+                  </div>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={handleActivateZaloChat}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-blue-200 bg-blue-50 text-blue-600 text-[11px] font-bold hover:bg-blue-100"
+                      title={
+                        isOrderTerminal(currentStatus)
+                          ? 'Đơn đã kết thúc: xem lại hội thoại Zalo của đơn'
+                          : 'Bắt đầu phiên chat Zalo với khách cho đơn này'
+                      }
+                    >
+                      <ZaloChatIcon size={12} />
+                      {isOrderTerminal(currentStatus) ? 'Xem chat Zalo' : 'Chat Zalo'}
+                    </button>
+                    {zaloChatNotice && (
+                      <div
+                        className={`absolute left-0 top-full mt-1 z-30 whitespace-nowrap rounded px-2 py-1 text-[11px] font-semibold shadow border ${
+                          zaloChatNotice.ok ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-600 border-red-200'
+                        }`}
+                      >
+                        {zaloChatNotice.text}
+                      </div>
                     )}
                   </div>
                 </div>

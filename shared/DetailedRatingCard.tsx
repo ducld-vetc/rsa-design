@@ -107,6 +107,9 @@ function isVersioned(props: DetailedRatingCardProps): props is DetailedRatingCar
   return Array.isArray((props as VersionedProps).versions);
 }
 
+/** Tham chiếu cố định: tránh tạo mảng mới mỗi lần render làm useEffect đồng bộ draft chạy lặp vô hạn */
+const EMPTY_ATTACHMENTS: RatingAttachment[] = [];
+
 const DetailedRatingCard: React.FC<DetailedRatingCardProps> = (props) => {
   const { title, isExpanded, categories, onToggle } = props;
 
@@ -117,7 +120,7 @@ const DetailedRatingCard: React.FC<DetailedRatingCardProps> = (props) => {
   const displayRating = versioned ? (latest?.stars ?? 0) : props.rating;
   const displayNote = versioned ? (latest?.content ?? '') : props.note;
   const displayCategory = versioned ? (latest?.category ?? 'Bình thường') : props.category;
-  const displayAttachments = versioned ? (latest?.attachments ?? []) : [];
+  const displayAttachments = versioned ? (latest?.attachments ?? EMPTY_ATTACHMENTS) : EMPTY_ATTACHMENTS;
   const currentVersion = versioned ? (latest?.version ?? 0) : 0;
   const targetOptions = versioned ? props.targetOptions ?? [] : [];
   const targetSelectLabel = versioned ? props.targetSelectLabel ?? 'Đối tượng đánh giá' : '';

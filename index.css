@@ -35,3 +35,12 @@
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
     background: #008f4c;
 }
+
+/* Chat Zalo: thanh cuộn xám, mảnh, không nổi */
+.zalo-scroll .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+.zalo-scroll .custom-scrollbar::-webkit-scrollbar-thumb { background: #d1d5db; }
+.zalo-scroll .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+/* Ẩn thanh cuộn nhưng vẫn cuộn được (khung tin nhắn Chat Zalo) */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

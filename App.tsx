@@ -57,6 +57,9 @@ import { RescueServiceCreate, RescueServiceEdit, RescueServiceView } from './pag
 import RescuePackageList from './pages/rescue-package/RescuePackageList';
 import { RescuePackageCreate, RescuePackageEdit, RescuePackageView } from './pages/rescue-package/RescuePackageForm';
 import { ShiftConfigProvider } from './context/ShiftConfigContext';
+import ZaloChat from './pages/zalo-chat/ZaloChat';
+import ZaloAccountManagement from './pages/zalo-chat/ZaloAccountManagement';
+import ZaloChatWidget from './pages/zalo-chat/ZaloChatWidget';
 
 const initialData: FormData = {
   orderId: '',
@@ -118,6 +121,8 @@ const App: React.FC = () => {
 
   // Helper to map URL path to Step enum for Sidebar/Stepper compatibility
   const getStepFromPath = (path: string): Step => {
+    if (path.includes('/admin/zalo-accounts')) return Step.ZALO_ACCOUNT_MANAGEMENT;
+    if (path.includes('/zalo-chat')) return Step.ZALO_CHAT;
     if (path.includes('/admin/rescue-providers')) return Step.RESCUE_PROVIDER_MANAGEMENT;
     if (path.includes('/admin/rescue-stations')) return Step.RESCUE_STATION_ADMIN;
     if (path.includes('/admin/rescue-services')) return Step.SERVICE_MANAGEMENT;
@@ -465,11 +470,15 @@ const App: React.FC = () => {
     Step.RESCUE_STATION_ADMIN,
     Step.SERVICE_MANAGEMENT,
     Step.PACKAGE_CATALOG,
+    Step.ZALO_CHAT,
+    Step.ZALO_ACCOUNT_MANAGEMENT,
   ];
   
   const isStepperVisible = !hideStepperSteps.includes(currentStep);
 
   const getBreadcrumbLabels = () => {
+    if (currentStep === Step.ZALO_CHAT) return ['Chăm sóc khách hàng', 'Chat Zalo'];
+    if (currentStep === Step.ZALO_ACCOUNT_MANAGEMENT) return ['Quản trị hệ thống', 'Quản lý tài khoản Zalo'];
     if (currentStep === Step.RSA_DASHBOARD) return ['Giám sát cứu hộ', 'Tổng quan'];
     if (currentStep === Step.RESCUE_SUPERVISION) return ['Giám sát cứu hộ', 'Giám sát'];
     if (currentStep === Step.SUPPORTING) return ['Giám sát cứu hộ', 'Đang hỗ trợ'];
@@ -863,6 +872,8 @@ const App: React.FC = () => {
                 <Route path="/admin/rescue-packages/:id/edit" element={<RescuePackageEdit />} />
                 <Route path="/admin/rescue-packages/:id" element={<RescuePackageView />} />
                 <Route path="/admin/rescue-packages" element={<RescuePackageList />} />
+                <Route path="/zalo-chat" element={<ZaloChat />} />
+                <Route path="/admin/zalo-accounts" element={<ZaloAccountManagement />} />
               </Routes>
               </ShiftConfigProvider>
               </div>
@@ -870,6 +881,7 @@ const App: React.FC = () => {
           </div>
         </main>
       </div>
+      <ZaloChatWidget />
     </div>
   );
 };

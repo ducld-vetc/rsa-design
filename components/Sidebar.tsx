@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { HelpCircle, ChevronDown, Users, ShieldCheck, Truck, Activity, PlusCircle, ClipboardList, PlayCircle, Building2, DollarSign, LayoutDashboard, Briefcase, Package, Wallet, FileText, MapPin, Calendar, CalendarDays, Waves, Settings2, SlidersHorizontal, Handshake, BarChart3, GitBranch, Car, Store, FileSpreadsheet, Wrench, UserRound } from 'lucide-react';
+import { HelpCircle, ChevronDown, Users, ShieldCheck, Truck, Activity, PlusCircle, ClipboardList, PlayCircle, Building2, DollarSign, LayoutDashboard, Briefcase, Package, Wallet, FileText, MapPin, Calendar, CalendarDays, Waves, Settings2, SlidersHorizontal, Handshake, BarChart3, GitBranch, Car, Store, FileSpreadsheet, Wrench, UserRound, MessageCircle, Smartphone } from 'lucide-react';
 import { Step } from '../types';
 
 interface SidebarProps {
@@ -289,6 +289,13 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <Waves size={14} className="shrink-0" />
                 <span className="whitespace-nowrap">Khu vực ngập lụt</span>
               </div>
+              <div
+                onClick={() => onNavigatePartner('/admin/zalo-accounts')}
+                className={`flex items-center gap-2 text-sm px-2 py-1.5 rounded cursor-pointer ${currentStep === Step.ZALO_ACCOUNT_MANAGEMENT ? 'font-semibold text-blue-600 bg-blue-50' : 'text-gray-600 hover:bg-gray-100'}`}
+              >
+                <Smartphone size={14} className="shrink-0" />
+                <span className="whitespace-nowrap">Tài khoản Zalo</span>
+              </div>
               <div>
                 <div
                   onClick={() => toggleMenu('rescueFee')}
@@ -400,6 +407,13 @@ const Sidebar: React.FC<SidebarProps> = ({
               >
                 <MapPin size={14} />
                 <span>Tìm kiếm vị trí</span>
+              </div>
+              <div
+                onClick={() => onNavigatePartner('/zalo-chat')}
+                className={`flex items-center space-x-2 text-sm p-2 rounded cursor-pointer ${currentStep === Step.ZALO_CHAT ? 'font-semibold text-blue-600 bg-blue-50 border-r-4 border-blue-600' : 'text-gray-600 hover:bg-gray-100'}`}
+              >
+                <MessageCircle size={14} />
+                <span>Chat Zalo</span>
               </div>
             </div>
           )}
