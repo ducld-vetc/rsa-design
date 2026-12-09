@@ -77,11 +77,14 @@ export const updateConversation = (id: string, patch: Partial<ZaloConversation>)
 export const addConversation = (conversation: ZaloConversation) =>
   setZaloState((prev) => ({ ...prev, conversations: [conversation, ...prev.conversations] }));
 
-/** Thêm tin; nếu hội thoại đang có phiên ACTIVE thì gắn orderId của phiên (backend sẽ làm việc này) */
+/** Thêm tin; nếu hội thoại đang có phiên mở thì gắn mọi đơn trong phiên (backend sẽ làm việc này) */
 export const addMessage = (message: ZaloMessage) =>
   setZaloState((prev) => {
-    const active = prev.sessions.find((x) => x.conversationId === message.conversationId && x.status === 'ACTIVE');
-    const stamped = message.system || message.orderId || !active ? message : { ...message, orderId: active.orderId };
+    const active = prev.sessions.filter((x) => x.conversationId === message.conversationId && x.status === 'ACTIVE');
+    const stamped =
+      message.system || message.orderId || !active.length
+        ? message
+        : { ...message, orderId: active[0].orderId, orderIds: active.map((x) => x.orderId) };
     return { ...prev, messages: [...prev.messages, stamped] };
   });
 
@@ -118,6 +121,14 @@ const isTerminal = (status?: string) => Boolean(status && TERMINAL_ORDER_STATUSE
 export const activeSessionOf = (conversationId: string, sessions = state.sessions) =>
   sessions.find((x) => x.conversationId === conversationId && x.status === 'ACTIVE');
 
+/** Mọi đơn đang trong phiên mở của hội thoại */
+export const activeOrdersOf = (conversationId: string, sessions = state.sessions) =>
+  sessions.filter((x) => x.conversationId === conversationId && x.status === 'ACTIVE');
+
+/** Đơn của tin nhắn (mọi đơn trong phiên lúc gửi/nhận) */
+export const messageOrderIds = (m: { orderId?: string; orderIds?: string[] }) =>
+  m.orderIds ?? (m.orderId ? [m.orderId] : []);
+
 export const sessionsOfConversation = (conversationId: string, sessions = state.sessions) =>
   sessions.filter((x) => x.conversationId === conversationId);
 
@@ -147,15 +158,16 @@ export const endOrderSession = (sessionId: string, by: string, reason: string) =
 };
 
 /**
- * Bắt đầu phiên xử lý đơn cho hội thoại. Từ lúc này tin nhận/gửi được gắn với đơn.
- * Nếu hội thoại đang có phiên của đơn khác → kết thúc phiên đó trước (chuyển đơn).
+ * Thêm đơn vào phiên của hội thoại (chưa có phiên → mở phiên mới). Từ lúc này tin nhận/gửi được gắn với đơn.
+ * Phiên đang có đơn khác → giữ nguyên, đơn mới cùng nằm trong phiên.
  */
 export const startOrderSession = (conversationId: string, orderId: string, by: string) => {
-  const current = activeSessionOf(conversationId);
-  if (current?.orderId === orderId) return current;
-  if (current) endOrderSession(current.id, by, `Chuyển sang đơn ${orderId}`);
+  const current = activeOrdersOf(conversationId);
+  const existed = current.find((x) => x.orderId === orderId);
+  if (existed) return existed;
   const session: ZaloOrderSession = {
-    id: `ss-${Date.now()}`,
+    id: `ss-${Date.now()}-${Math.floor(Math.random() * 1e4)}`,
+    sessionId: current[0]?.sessionId ?? current[0]?.id ?? `ph-${Date.now()}`,
     conversationId,
     orderId,
     status: 'ACTIVE',
@@ -174,6 +186,34 @@ export const startOrderSession = (conversationId: string, orderId: string, by: s
   });
   return session;
 };
+
+/** Phiên đang mở của 1 SĐT (tính trên mọi tài khoản Zalo) */
+export const activeSessionOfPhone = (phone: string) => {
+  const convIds = new Set(state.conversations.filter((c) => c.phone === phone).map((c) => c.id));
+  return state.sessions.find((x) => x.status === 'ACTIVE' && convIds.has(x.conversationId));
+};
+
+/**
+ * Thêm đơn vào phiên, giữ "1 SĐT = 1 phiên": SĐT đang có phiên ở hội thoại khác (vd tài khoản Zalo khác)
+ * → thêm đơn vào phiên đó. Trả về hội thoại chứa phiên.
+ */
+export const tryStartOrderSession = (
+  conversationId: string,
+  orderId: string,
+  by: string,
+): { result: 'started' | 'added' | 'existing'; conversationId: string } => {
+  const conv = state.conversations.find((c) => c.id === conversationId);
+  const phoneActive = conv?.phone ? activeSessionOfPhone(conv.phone) : undefined;
+  const target = phoneActive?.conversationId ?? conversationId;
+  const current = activeOrdersOf(target);
+  if (current.some((x) => x.orderId === orderId)) return { result: 'existing', conversationId: target };
+  startOrderSession(target, orderId, by);
+  return { result: current.length ? 'added' : 'started', conversationId: target };
+};
+
+/** Nhân viên kết thúc phiên: mọi đơn trong phiên rời phiên */
+export const endConversationSession = (conversationId: string, by: string, reason = 'Nhân viên kết thúc phiên') =>
+  activeOrdersOf(conversationId).forEach((x) => endOrderSession(x.id, by, reason));
 
 /** Đơn chuyển sang Hoàn thành / Hủy → tự đóng mọi phiên đang mở của đơn */
 export const closeSessionsForOrder = (orderId: string, reason: string) => {
@@ -261,10 +301,13 @@ export const activateChatForOrder = (input: {
   const accountId = defaultAccountIdForStaff();
   if (!accountId) return { ok: false, error: 'Bạn chưa được phân bổ tài khoản Zalo nào đang kết nối.' };
   if (input.phone.endsWith('000')) return { ok: false, error: 'Không tìm thấy tài khoản Zalo của SĐT khách.' };
-  const conversationId = findOrCreateConversation({ accountId, phone: input.phone, name: input.name });
-  startOrderSession(conversationId, input.orderId, CURRENT_STAFF);
-  requestOpenWidget(conversationId);
-  return { ok: true, conversationId, startedSession: true };
+  const phoneActive = activeSessionOfPhone(input.phone);
+  const conversationId = phoneActive
+    ? phoneActive.conversationId
+    : findOrCreateConversation({ accountId, phone: input.phone, name: input.name });
+  const r = tryStartOrderSession(conversationId, input.orderId, CURRENT_STAFF);
+  requestOpenWidget(r.conversationId);
+  return { ok: true, conversationId: r.conversationId, startedSession: r.result !== 'existing' };
 };
 
 /**
@@ -358,14 +401,16 @@ export const switchConversationAccount = (conversationId: string, by: string): s
   const from = conv && state.accounts.find((a) => a.id === conv.accountId);
   if (!conv || !from) return null;
   if (conv.movedTo) return conv.movedTo.conversationId;
-  const session = activeSessionOf(conversationId);
+  const orders = activeOrdersOf(conversationId);
+  const session = orders[0];
+  const orderText = orders.map((x) => x.orderId).join(', ');
   const target = pickBackupAccount(from.id, session?.startedBy ?? by);
   if (!target) {
     notice(conversationId, `Không có tài khoản Zalo thay thế đang kết nối. Vui lòng gọi điện cho khách${conv.phone ? ` (${conv.phone})` : ''}.`);
     return null;
   }
 
-  if (session) endOrderSession(session.id, 'hệ thống', `Tài khoản ${from.displayName} bị Zalo khóa`);
+  orders.forEach((x) => endOrderSession(x.id, 'hệ thống', `Tài khoản ${from.displayName} bị Zalo khóa`));
 
   /* Khách đã từng chat với tài khoản thay thế → dùng lại hội thoại cũ; chưa có → findUser (tốn 1 lượt tìm) */
   let newId = state.conversations.find((c) => c.phone && c.phone === conv.phone && c.accountId === target.id)?.id;
@@ -390,7 +435,7 @@ export const switchConversationAccount = (conversationId: string, by: string): s
 
   notice(conversationId, `Tài khoản ${from.displayName} bị Zalo khóa. Hội thoại đã chuyển sang tài khoản ${target.displayName}.`);
   notice(newId, `Tiếp nhận từ tài khoản ${from.displayName} (bị Zalo khóa)`);
-  if (session) startOrderSession(newId, session.orderId, 'hệ thống');
+  orders.forEach((x) => startOrderSession(newId!, x.orderId, 'hệ thống'));
 
   /* Tin giới thiệu + lời mời kết bạn để khách biết nhắn ở đâu (tin gửi vào tài khoản cũ sẽ mất) */
   const introId = uid('m');
@@ -400,7 +445,7 @@ export const switchConversationAccount = (conversationId: string, by: string): s
     isSelf: true,
     senderName: target.displayName,
     sentByStaff: 'hệ thống',
-    text: `VETC Cứu hộ xin tiếp tục hỗ trợ anh/chị${session ? ` đơn ${session.orderId}` : ''} qua tài khoản Zalo này do tài khoản trước đang tạm gián đoạn. Anh/chị vui lòng nhắn tin tại đây ạ.`,
+    text: `VETC Cứu hộ xin tiếp tục hỗ trợ anh/chị${session ? ` đơn ${orderText}` : ''} qua tài khoản Zalo này do tài khoản trước đang tạm gián đoạn. Anh/chị vui lòng nhắn tin tại đây ạ.`,
     time: nowTime(),
     date: nowDate(),
     status: 'sent',

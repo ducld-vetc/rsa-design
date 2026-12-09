@@ -26,7 +26,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { DemoOrderRow, ZaloAccount, ZaloConversation, ZaloMessage } from '../../data/zaloChatMockData';
-import { addMessage, toggleReaction, deleteMessageForMe, recallMessage, simulateCustomerReply, dismissLockAlert, switchConversationAccount, useZaloState, isViewingConversation, nowTime, updateConversation, updateMessage, getZaloState } from '../../data/zaloChatStore';
+import { addMessage, toggleReaction, deleteMessageForMe, recallMessage, simulateCustomerReply, dismissLockAlert, switchConversationAccount, messageOrderIds, useZaloState, isViewingConversation, nowTime, updateConversation, updateMessage, getZaloState } from '../../data/zaloChatStore';
 
 export { CURRENT_STAFF } from '../../data/zaloChatStore';
 import { CURRENT_STAFF } from '../../data/zaloChatStore';
@@ -103,14 +103,29 @@ const reactionEmoji = (code: string) => QUICK_REACTIONS.find((r) => r.code === c
 /** Nút thả cảm xúc (hiện khi rê chuột vào tin) + chip cảm xúc đã thả */
 const ReactionBar: React.FC<{ m: ZaloMessage }> = ({ m }) => {
   const [picker, setPicker] = useState(false);
+  /* Rời chuột → đóng sau một nhịp, để kịp di chuột từ nút sang bảng cảm xúc (vào lại thì huỷ đóng) */
+  const closeTimer = useRef<number | null>(null);
+  const openPicker = () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    closeTimer.current = null;
+    setPicker(true);
+  };
+  const closePickerSoon = () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => setPicker(false), 300);
+  };
+  useEffect(() => () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+  }, []);
   const list = m.reactions ?? [];
   const mine = list.find((r) => r.isSelf);
   const grouped = QUICK_REACTIONS.filter((q) => list.some((r) => r.code === q.code));
   const who = list.map((r) => `${reactionEmoji(r.code)} ${r.isSelf ? `Bạn (${r.by})` : r.by}`).join('\n');
   return (
     <div
-      className={`absolute -bottom-3 ${m.isSelf ? 'left-2' : 'right-2'} z-[1] flex items-center gap-1`}
-      onMouseLeave={() => setPicker(false)}
+      className={`absolute -bottom-3 ${m.isSelf ? 'left-2' : 'right-2'} ${picker ? 'z-30' : 'z-[1]'} flex items-center gap-1`}
+      onMouseEnter={() => picker && openPicker()}
+      onMouseLeave={closePickerSoon}
     >
       {list.length > 0 && (
         <button
@@ -128,7 +143,7 @@ const ReactionBar: React.FC<{ m: ZaloMessage }> = ({ m }) => {
       <div className="relative">
         <button
           type="button"
-          onMouseEnter={() => setPicker(true)}
+          onMouseEnter={openPicker}
           onClick={() => toggleReaction(m.msgId, mine?.code ?? '/-strong', CURRENT_STAFF)}
           title={mine ? 'Bỏ cảm xúc' : 'Thích'}
           className={`w-5 h-5 rounded-full bg-white border border-gray-200 shadow-sm items-center justify-center text-[11px] leading-none ${
@@ -138,9 +153,13 @@ const ReactionBar: React.FC<{ m: ZaloMessage }> = ({ m }) => {
           {mine ? reactionEmoji(mine.code) : <ThumbsUp size={11} className="text-gray-400" />}
         </button>
         {picker && (
+          /* pb-2 làm cầu nối trong suốt giữa nút và bảng → di chuột lên không bị rời vùng hover */
           <div
-            className={`absolute bottom-full mb-1 ${m.isSelf ? 'left-0' : 'right-0'} flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-white border border-gray-200 shadow-lg`}
+            className={`absolute bottom-full pb-2 ${m.isSelf ? 'left-0' : 'right-0'}`}
+            onMouseEnter={openPicker}
+            onMouseLeave={closePickerSoon}
           >
+          <div className="flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-white border border-gray-200 shadow-lg">
             {QUICK_REACTIONS.map((r) => (
               <button
                 key={r.code}
@@ -157,6 +176,7 @@ const ReactionBar: React.FC<{ m: ZaloMessage }> = ({ m }) => {
                 {r.emoji}
               </button>
             ))}
+          </div>
           </div>
         )}
       </div>
@@ -203,7 +223,6 @@ export const MessageBubble: React.FC<{
 
   const meta = showMeta && (
     <div className={`text-[10px] text-gray-400 flex items-center gap-1 ${m.isSelf ? 'justify-end' : ''} ${bare ? 'mt-0.5 px-1' : 'mt-1'}`}>
-      {m.orderId && <span className="text-gray-500">{m.orderId} ·</span>}
       {m.isSelf && m.sentByStaff && <span>{m.sentByStaff} ·</span>}
       <span>{m.time}</span>
     </div>
@@ -615,7 +634,7 @@ export const isRunEnd = (list: ZaloMessage[], i: number) => {
     next.isSelf === m.isSelf &&
     next.senderName === m.senderName &&
     next.date === m.date &&
-    next.orderId === m.orderId
+    messageOrderIds(next).join() === messageOrderIds(m).join()
   );
 };
 

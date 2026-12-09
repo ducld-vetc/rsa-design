@@ -2760,30 +2760,6 @@ const GuestOrderDetails: React.FC<{
                       />
                     )}
                   </div>
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={handleActivateZaloChat}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-blue-200 bg-blue-50 text-blue-600 text-[11px] font-bold hover:bg-blue-100"
-                      title={
-                        isOrderTerminal(currentStatus)
-                          ? 'Đơn đã kết thúc: xem lại hội thoại Zalo của đơn'
-                          : 'Bắt đầu phiên chat Zalo với khách cho đơn này'
-                      }
-                    >
-                      <ZaloChatIcon size={12} />
-                      {isOrderTerminal(currentStatus) ? 'Xem chat Zalo' : 'Chat Zalo'}
-                    </button>
-                    {zaloChatNotice && (
-                      <div
-                        className={`absolute left-0 top-full mt-1 z-30 whitespace-nowrap rounded px-2 py-1 text-[11px] font-semibold shadow border ${
-                          zaloChatNotice.ok ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-600 border-red-200'
-                        }`}
-                      >
-                        {zaloChatNotice.text}
-                      </div>
-                    )}
-                  </div>
                 </div>
               </div>
 
@@ -2819,6 +2795,30 @@ const GuestOrderDetails: React.FC<{
             </div>
 
             <div className="flex items-center space-x-3 shrink-0">
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={handleActivateZaloChat}
+                  className="flex items-center justify-center h-8 w-8 rounded-lg bg-white text-[#0068FF] border border-gray-300 hover:bg-blue-50 shadow-sm transition-all active:scale-95 group"
+                  title={
+                    isOrderTerminal(currentStatus)
+                      ? 'Xem lại hội thoại Zalo của đơn'
+                      : 'Mở phiên chat Zalo với khách cho đơn này'
+                  }
+                  aria-label="Chat Zalo"
+                >
+                  <ZaloChatIcon size={15} className="group-hover:scale-110 transition-transform" />
+                </button>
+                {zaloChatNotice && (
+                  <div
+                    className={`absolute right-0 top-full mt-1 z-30 whitespace-nowrap rounded px-2 py-1 text-[11px] font-semibold shadow border ${
+                      zaloChatNotice.ok ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-600 border-red-200'
+                    }`}
+                  >
+                    {zaloChatNotice.text}
+                  </div>
+                )}
+              </div>
               {!isOrderCancelled && !viewOnly && (
                     <button
                         type="button"

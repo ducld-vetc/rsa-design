@@ -53,13 +53,16 @@ import {
   nowTime,
   updateConversation,
   activeSessionOf,
+  activeOrdersOf,
+  endConversationSession,
+  messageOrderIds,
   conversationOrderIds,
   endOrderSession,
   findOrCreateConversation,
   isOrderTerminal,
   sessionsOfConversation,
   setViewingConversation,
-  startOrderSession,
+  tryStartOrderSession,
   updateMessage,
   useZaloState,
   lockAccount,
@@ -212,7 +215,7 @@ const NewChatModal: React.FC<{
       return;
     }
     if (existed) {
-      if (orderId) startOrderSession(existed.id, orderId, CURRENT_STAFF);
+      if (orderId) tryStartOrderSession(existed.id, orderId, CURRENT_STAFF);
       onCreated(existed.id);
       return;
     }
@@ -230,7 +233,7 @@ const NewChatModal: React.FC<{
         phone: phone.trim(),
         name: order ? order.customer.name.toLowerCase().replace(/(^|\s)\S/g, (s) => s.toUpperCase()) : `Khách ${phone.trim()}`,
       });
-      if (orderId) startOrderSession(id, orderId, CURRENT_STAFF);
+      if (orderId) tryStartOrderSession(id, orderId, CURRENT_STAFF);
       onCreated(id);
     }, 900);
   };
@@ -349,10 +352,10 @@ const ZaloChat: React.FC = () => {
         name: rawName.toLowerCase().replace(/(^|\s)\S/g, (s) => s.toUpperCase()),
       });
       if (!isOrderTerminal(order?.portalStatusId)) {
-        startOrderSession(id, orderId, CURRENT_STAFF);
-        setToast(`Đã bắt đầu phiên chat cho đơn ${orderId}`);
-      }
-      setActiveId(id);
+        const r = tryStartOrderSession(id, orderId, CURRENT_STAFF);
+        if (r.result !== 'existing') setToast(r.result === 'added' ? `Đã thêm đơn ${orderId} vào phiên đang mở` : `Đã bắt đầu phiên chat cho đơn ${orderId}`);
+        setActiveId(r.conversationId);
+      } else setActiveId(id);
     }
     navigate(location.pathname, { replace: true });
   }, [location.search]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -394,6 +397,7 @@ const ZaloChat: React.FC = () => {
   const activeMessages = useMemo(() => messages.filter((m) => m.conversationId === activeId && !m.deleted), [messages, activeId]);
   const convSessions: ZaloOrderSession[] = active ? [...sessionsOfConversation(active.id, sessions)].reverse() : [];
   const activeSession = active ? activeSessionOf(active.id, sessions) : undefined;
+  const activeOrders = active ? activeOrdersOf(active.id, sessions) : [];
   const sessionOrderIds = convSessions.map((x) => x.orderId);
   const suggestedOrders = active?.phone
     ? DEMO_ORDERS.filter(
@@ -401,9 +405,9 @@ const ZaloChat: React.FC = () => {
       )
     : [];
   const displayedMessages = sessionFilter
-    ? activeMessages.filter((m) => m.orderId === sessionFilter || m.system?.orderId === sessionFilter)
+    ? activeMessages.filter((m) => messageOrderIds(m).includes(sessionFilter) || m.system?.orderId === sessionFilter)
     : activeMessages;
-  const countMessages = (orderId: string) => activeMessages.filter((m) => !m.system && m.orderId === orderId).length;
+  const countMessages = (orderId: string) => activeMessages.filter((m) => !m.system && messageOrderIds(m).includes(orderId)).length;
 
   useEffect(() => setSessionFilter(null), [activeId]);
 
@@ -431,13 +435,16 @@ const ZaloChat: React.FC = () => {
 
   const startSession = (orderId: string) => {
     if (!active) return;
-    startOrderSession(active.id, orderId, CURRENT_STAFF);
-    setToast(`Đã bắt đầu phiên xử lý đơn ${orderId}. Tin nhắn từ giờ sẽ gắn với đơn này.`);
+    const r = tryStartOrderSession(active.id, orderId, CURRENT_STAFF);
+    if (r.conversationId !== active.id) setActiveId(r.conversationId);
+    if (r.result === 'started') setToast(`Đã bắt đầu phiên xử lý đơn ${orderId}. Tin nhắn từ giờ sẽ gắn với đơn này.`);
+    if (r.result === 'added') setToast(`Đã thêm đơn ${orderId} vào phiên. Tin nhắn từ giờ gắn với mọi đơn trong phiên.`);
   };
 
-  const endSession = (sessionId: string, orderId: string) => {
-    endOrderSession(sessionId, CURRENT_STAFF, 'Nhân viên kết thúc phiên');
-    setToast(`Đã kết thúc phiên đơn ${orderId}`);
+  const endSession = () => {
+    if (!active) return;
+    endConversationSession(active.id, CURRENT_STAFF);
+    setToast(`Đã kết thúc phiên (${activeOrders.map((x) => x.orderId).join(', ')})`);
   };
 
   useEffect(() => setBrowsing(null), [activeId]);
@@ -455,17 +462,14 @@ const ZaloChat: React.FC = () => {
   const disconnectedMine = myAccounts.filter((a) => a.status === 'DISCONNECTED');
 
   return (
-    <div className="zalo-scroll flex flex-col gap-3 w-full min-w-0 h-[calc(100vh-150px)] min-h-[560px]">
-      <div className="flex items-center justify-between shrink-0">
-        <h1 className="text-lg font-black text-gray-800 uppercase tracking-tight flex items-center gap-2">
-          <MessageCircle size={20} className="text-vetc-green" /> Chat Zalo
-        </h1>
-        {toast && <span className="text-sm text-gray-700 bg-white border rounded px-3 py-1 shadow-sm">{toast}</span>}
-        <LockAlertToast onOpen={openConversation} />
-      </div>
+    <div className="zalo-scroll flex flex-col w-full min-w-0 flex-1 min-h-0">
+      {toast && (
+        <span className="fixed right-6 top-20 z-[110] text-sm text-gray-700 bg-white border rounded px-3 py-1.5 shadow-lg">{toast}</span>
+      )}
+      <LockAlertToast onOpen={openConversation} />
 
 
-      <div className="flex flex-1 min-h-0 border rounded-lg overflow-hidden bg-white">
+      <div className="flex flex-1 min-h-0 overflow-hidden bg-white">
         {/* ---------------- Danh sách hội thoại ---------------- */}
         <aside className="w-[320px] shrink-0 border-r flex flex-col min-h-0">
           <div className="px-3 pt-3 pb-1 space-y-2">
@@ -651,19 +655,20 @@ const ZaloChat: React.FC = () => {
                         </span>
                       ) : (() => {
                         const act = activeSessionOf(c.id, sessions);
+                        const actIds = activeOrdersOf(c.id, sessions).map((x) => x.orderId).join(', ');
                         if (c.movedTo)
                           return <span className="text-[11px] text-red-500">TK bị khóa · đã chuyển sang {c.movedTo.accountName}</span>;
                         if (c.strangerBlocked)
                           return (
                             <span className="text-[11px] text-amber-600">
-                              Chặn tin người lạ{act ? ` · ${act.orderId}` : ''}
+                              Chặn tin người lạ{act ? ` · ${actIds}` : ''}
                             </span>
                           );
                         if (act)
                           return (
                             <span className="text-[11px] text-gray-600">
                               <span className="inline-block w-1.5 h-1.5 rounded-full bg-vetc-green mr-1 align-middle" />
-                              {act.orderId}
+                              {actIds}
                             </span>
                           );
                         const done = conversationOrderIds(c.id, sessions);
@@ -764,11 +769,12 @@ const ZaloChat: React.FC = () => {
                 <div className="shrink-0 px-4 py-1.5 border-b flex items-center gap-2 text-[12px] bg-white text-gray-500">
                   <ClipboardList size={14} className="shrink-0" />
                   <span className="truncate">
-                    Đang xử lý đơn <b className="text-gray-800">{activeSession.orderId}</b> · từ {activeSession.startedAt}
+                    Đang xử lý {activeOrders.length > 1 ? `${activeOrders.length} đơn` : 'đơn'}{' '}
+                    <b className="text-gray-800">{activeOrders.map((x) => x.orderId).join(', ')}</b> · từ {activeSession.startedAt}
                   </span>
                   <button
                     type="button"
-                    onClick={() => endSession(activeSession.id, activeSession.orderId)}
+                    onClick={endSession}
                     className="ml-auto shrink-0 text-gray-500 hover:text-gray-800 hover:underline"
                   >
                     Kết thúc phiên
@@ -929,14 +935,14 @@ const ZaloChat: React.FC = () => {
                         onClick={() => setLinkModal(true)}
                         className="w-full h-8 rounded border border-dashed border-gray-300 text-[12px] text-gray-500 hover:text-vetc-green hover:border-vetc-green flex items-center justify-center gap-1"
                       >
-                        <Plus size={13} /> Gắn đơn cứu hộ
+                        <Plus size={13} /> {activeOrders.length ? 'Thêm đơn vào phiên' : 'Gắn đơn cứu hộ'}
                       </button>
                     </div>
                   </div>
 
                   {suggestedOrders.length > 0 && (
                     <div>
-                      <div className="text-[11px] font-bold uppercase text-gray-500 mb-2">Đơn đang xử lý của khách (chưa mở phiên)</div>
+                      <div className="text-[11px] font-bold uppercase text-gray-500 mb-2">Đơn đang xử lý của khách (chưa trong phiên)</div>
                       <div className="space-y-1.5">
                         {suggestedOrders.map((o) => (
                           <div key={o.id} className="flex items-center gap-2 rounded border border-gray-200 p-2">
@@ -970,7 +976,7 @@ const ZaloChat: React.FC = () => {
 
       <LinkOrderModal
         open={linkModal}
-        excludeIds={activeSession ? [activeSession.orderId] : []}
+        excludeIds={activeOrders.map((x) => x.orderId)}
         defaultKeyword={active?.phone ?? ''}
         onClose={() => setLinkModal(false)}
         onPick={(o) => {

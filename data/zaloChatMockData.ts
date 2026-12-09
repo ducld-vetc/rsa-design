@@ -148,8 +148,10 @@ export type ZaloMessage = {
    * Khách thả → listener "reaction" (content.rIcon, uidFrom, dName) → rsa-be → FE.
    */
   reactions?: { code: string; by: string; isSelf: boolean }[];
-  /** Đơn cứu hộ của phiên đang mở tại thời điểm nhận/gửi tin (backend gắn) */
+  /** Đơn cứu hộ của phiên đang mở tại thời điểm nhận/gửi tin (backend gắn) — đơn đầu tiên */
   orderId?: string;
+  /** Mọi đơn trong phiên tại thời điểm nhận/gửi tin (1 phiên có thể chứa nhiều đơn) */
+  orderIds?: string[];
   /** Tin hệ thống: mốc bắt đầu / kết thúc phiên xử lý đơn */
   /** Tin hệ thống: mốc phiên đơn, hoặc thông báo (notice: nội dung nằm ở reason) */
   system?: { kind: 'session_start' | 'session_end' | 'notice'; orderId: string; by: string; reason?: string };
@@ -158,12 +160,16 @@ export type ZaloMessage = {
 export type ZaloSessionStatus = 'ACTIVE' | 'CLOSED';
 
 /**
- * Phiên xử lý đơn: khoảng thời gian một hội thoại được gắn với một đơn cứu hộ.
- * Mỗi hội thoại tại một thời điểm chỉ có tối đa 1 phiên ACTIVE.
- * Tin nhắn nhận/gửi trong lúc phiên ACTIVE được gắn orderId của phiên.
+ * Một đơn trong phiên chat (chốt 09/12/2026):
+ * - Mỗi SĐT tại một thời điểm chỉ có 1 phiên đang mở, tính trên mọi tài khoản Zalo.
+ * - 1 phiên có thể chứa nhiều đơn cứu hộ; mỗi bản ghi ở đây là 1 đơn trong phiên, gom theo sessionId.
+ * - Đơn Hoàn thành / Hủy → đơn rời phiên; phiên đóng khi không còn đơn nào, hoặc nhân viên kết thúc phiên.
+ * - Tin nhắn nhận/gửi trong lúc phiên mở được gắn mọi đơn đang trong phiên.
  */
 export type ZaloOrderSession = {
   id: string;
+  /** Phiên chứa đơn này (nhiều đơn cùng sessionId = cùng 1 phiên) */
+  sessionId?: string;
   conversationId: string;
   orderId: string;
   status: ZaloSessionStatus;

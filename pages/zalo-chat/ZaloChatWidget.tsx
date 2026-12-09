@@ -28,13 +28,16 @@ import { DEMO_ORDERS, QUICK_REPLIES, type ZaloMessage } from '../../data/zaloCha
 import {
   activateChatForOrder,
   activeSessionOf,
+  activeOrdersOf,
+  endConversationSession,
+  messageOrderIds,
   conversationOrderIds,
   endOrderSession,
   findOrCreateConversation,
   getZaloState,
   isOrderTerminal,
   setViewingConversation,
-  startOrderSession,
+  tryStartOrderSession,
   updateConversation,
   updateMessage,
   useZaloState,
@@ -130,6 +133,7 @@ const ZaloChatWidget: React.FC = () => {
   }, [myConversations, keyword, onlyUnread, sessions, group]);
 
   const activeSession = activeId ? activeSessionOf(activeId, sessions) : undefined;
+  const activeOrders = activeId ? activeOrdersOf(activeId, sessions) : [];
 
   /* Yêu cầu mở widget từ nơi khác (nút Chat Zalo ở chi tiết đơn) */
   useEffect(() => {
@@ -204,8 +208,7 @@ const ZaloChatWidget: React.FC = () => {
           ? titleCaseName(order.customer.name)
           : `Khách ${phone}`;
       const id = findOrCreateConversation({ accountId, phone, name });
-      if (newOrderId) startOrderSession(id, newOrderId, CURRENT_STAFF);
-      openChat(id);
+      openChat(newOrderId ? tryStartOrderSession(id, newOrderId, CURRENT_STAFF).conversationId : id);
     }, 800);
   };
 
@@ -280,17 +283,18 @@ const ZaloChatWidget: React.FC = () => {
           </div>
           {(() => {
             const act = activeSessionOf(c.id, sessions);
+                        const actIds = activeOrdersOf(c.id, sessions).map((x) => x.orderId).join(', ');
             if (c.movedTo) return <div className="mt-0.5 text-[11px] text-red-500">TK bị khóa · đã chuyển sang {c.movedTo.accountName}</div>;
             if (c.strangerBlocked)
               return (
-                <div className="mt-0.5 text-[11px] text-amber-600">Chặn tin người lạ{act ? ` · ${act.orderId}` : ''}</div>
+                <div className="mt-0.5 text-[11px] text-amber-600">Chặn tin người lạ{act ? ` · ${actIds}` : ''}</div>
               );
             if (act)
               return (
                 <div className="flex gap-1 mt-0.5">
                   <span className="text-[11px] text-gray-500">
                     <span className="inline-block w-1.5 h-1.5 rounded-full bg-vetc-green mr-1 align-middle" />
-                    {act.orderId}
+                    {actIds}
                   </span>
                 </div>
               );
@@ -435,32 +439,31 @@ const ZaloChatWidget: React.FC = () => {
           <MovedFromBar compact conversation={active} onOpen={openChat} />
           {active.type === 'USER' && activeAccount?.status !== 'LOCKED' && (activeSession || (orderContext && !isOrderTerminal(orderContext.status))) && (
           <div className="shrink-0 px-3 py-1.5 border-b flex items-center gap-1.5 min-h-[34px] text-[11px] bg-white text-gray-500">
-            {activeSession ? (
+            {activeSession && (
               <>
                 <ClipboardList size={12} className="shrink-0" />
                 <span className="truncate">
-                  Đang xử lý <b className="text-gray-800">{activeSession.orderId}</b> · từ {activeSession.startedAt.slice(11)}
+                  Đang xử lý <b className="text-gray-800">{activeOrders.map((x) => x.orderId).join(', ')}</b> · từ {activeSession.startedAt.slice(11)}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => endOrderSession(activeSession.id, CURRENT_STAFF, 'Nhân viên kết thúc phiên')}
-                  className="ml-auto shrink-0 text-gray-500 hover:text-gray-800 hover:underline"
-                >
-                  Kết thúc phiên
-                </button>
               </>
-            ) : (
-              <>
-                {orderContext && (
-                  <button
-                    type="button"
-                    onClick={() => startOrderSession(active.id, orderContext.orderId, CURRENT_STAFF)}
-                    className="shrink-0 font-medium text-vetc-green hover:underline"
-                  >
-                    + Gắn đơn {orderContext.orderId}
-                  </button>
-                )}
-              </>
+            )}
+            {orderContext && !isOrderTerminal(orderContext.status) && !activeOrders.some((x) => x.orderId === orderContext.orderId) && (
+              <button
+                type="button"
+                onClick={() => openChat(tryStartOrderSession(active.id, orderContext.orderId, CURRENT_STAFF).conversationId)}
+                className="shrink-0 font-medium text-vetc-green hover:underline"
+              >
+                {activeSession ? `+ Thêm ${orderContext.orderId} vào phiên` : `+ Gắn đơn ${orderContext.orderId}`}
+              </button>
+            )}
+            {activeSession && (
+              <button
+                type="button"
+                onClick={() => endConversationSession(active.id, CURRENT_STAFF)}
+                className="ml-auto shrink-0 text-gray-500 hover:text-gray-800 hover:underline"
+              >
+                Kết thúc phiên
+              </button>
             )}
           </div>
           )}

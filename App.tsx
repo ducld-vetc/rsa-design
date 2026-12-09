@@ -612,6 +612,8 @@ const App: React.FC = () => {
   };
 
   const breadcrumbLabels = getBreadcrumbLabels();
+  /** Khung trắng không padding, nội dung lấp kín chiều cao còn lại (Chat Zalo) */
+  const fullBleed = currentStep === Step.ZALO_CHAT;
 
   return (
     <div className="flex h-screen w-full min-w-0 overflow-hidden bg-gray-100">
@@ -653,11 +655,11 @@ const App: React.FC = () => {
           onRoleChange={setRole}
         />
 
-        <main className={`flex-1 min-h-0 overflow-x-hidden p-4 min-w-0 w-full ${
-          currentStep === Step.RESCUE_SUPERVISION ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'
+        <main className={`flex-1 min-h-0 overflow-x-hidden min-w-0 w-full p-4 ${
+          currentStep === Step.RESCUE_SUPERVISION || fullBleed ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'
         }`}>
           <div className={`w-full min-w-0 max-w-none space-y-4 ${
-            currentStep === Step.RESCUE_SUPERVISION ? 'flex min-h-0 flex-1 flex-col' : ''
+            currentStep === Step.RESCUE_SUPERVISION || fullBleed ? 'flex min-h-0 flex-1 flex-col' : ''
           }`}>
             <div className="bg-[#00A859] text-white px-4 py-2 rounded shadow-sm flex flex-col gap-2 sm:flex-row sm:justify-between sm:items-center text-sm shrink-0">
               <div className="flex items-center flex-wrap gap-x-2 gap-y-1 min-w-0">
@@ -677,8 +679,8 @@ const App: React.FC = () => {
               </div>
             </div>
 
-            <div className={`bg-white rounded-lg shadow-md w-full min-w-0 p-4 sm:p-6 ${
-              currentStep === Step.RESCUE_SUPERVISION
+            <div className={`w-full min-w-0 bg-white rounded-lg shadow-md ${fullBleed ? 'p-0' : 'p-4 sm:p-6'} ${
+              currentStep === Step.RESCUE_SUPERVISION || fullBleed
                 ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
                 : 'min-h-[calc(100vh-140px)]'
             }`}>
@@ -699,7 +701,7 @@ const App: React.FC = () => {
               {/*  </div>*/}
               {/*)}*/}
               
-              <div className={`w-full min-w-0 ${currentStep === Step.RESCUE_SUPERVISION ? 'flex min-h-0 flex-1 flex-col' : ''}`}>
+              <div className={`w-full min-w-0 ${currentStep === Step.RESCUE_SUPERVISION || fullBleed ? 'flex min-h-0 flex-1 flex-col' : ''}`}>
               <ShiftConfigProvider>
               <Routes>
                 <Route path="/" element={<Navigate to="/create" replace />} />
