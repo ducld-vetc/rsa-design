@@ -67,6 +67,9 @@ import {
   useZaloState,
   lockAccount,
   setMarkedUnread,
+  permissionIn,
+  canSeeConversationId,
+  canManageMembers,
 } from '../../data/zaloChatStore';
 import { inputClass, outlineBtnClass, primaryBtnClass } from '../rescue-partner-admin/adminUi';
 
@@ -91,6 +94,9 @@ import {
   orderStatusText,
   sendSelfMessage,
   type ListTab,
+  SessionMembersModal,
+  SessionMembersStack,
+  ViewOnlyNotice,
 } from './zaloChatShared';
 
 /* ------------------------------------------------------------------ */
@@ -215,7 +221,19 @@ const NewChatModal: React.FC<{
       return;
     }
     if (existed) {
-      if (orderId) tryStartOrderSession(existed.id, orderId, CURRENT_STAFF);
+      if (orderId) {
+        const r = tryStartOrderSession(existed.id, orderId, CURRENT_STAFF);
+        if (r.result === 'denied') {
+          setError(r.error ?? '');
+          return;
+        }
+        onCreated(r.conversationId);
+        return;
+      }
+      if (!canSeeConversationId(existed.id)) {
+        setError('SĐT đang trong phiên của nhân viên khác. Liên hệ chủ phiên để được thêm vào phiên.');
+        return;
+      }
       onCreated(existed.id);
       return;
     }
@@ -299,7 +317,7 @@ const NewChatModal: React.FC<{
 const ZaloChat: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { accounts, conversations, messages, sessions } = useZaloState();
+  const { accounts, conversations, messages, sessions, members } = useZaloState();
 
   /* Tài khoản mà nhân viên hiện tại được phân bổ */
   const myAccounts = useMemo(
@@ -326,6 +344,7 @@ const ZaloChat: React.FC = () => {
   const [newChat, setNewChat] = useState(false);
   const [toast, setToast] = useState('');
   const [sessionFilter, setSessionFilter] = useState<string | null>(null);
+  const [membersOpen, setMembersOpen] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<ZaloComposerHandle>(null);
@@ -353,6 +372,11 @@ const ZaloChat: React.FC = () => {
       });
       if (!isOrderTerminal(order?.portalStatusId)) {
         const r = tryStartOrderSession(id, orderId, CURRENT_STAFF);
+        if (r.result === 'denied') {
+          setToast(r.error ?? '');
+          navigate(location.pathname, { replace: true });
+          return;
+        }
         if (r.result !== 'existing') setToast(r.result === 'added' ? `Đã thêm đơn ${orderId} vào phiên đang mở` : `Đã bắt đầu phiên chat cho đơn ${orderId}`);
         setActiveId(r.conversationId);
       } else setActiveId(id);
@@ -377,8 +401,11 @@ const ZaloChat: React.FC = () => {
   const visibleConversations = useMemo(() => {
     const myIds = myAccounts.map((a) => a.id);
     const k = keyword.trim().toLowerCase();
+    const st = { sessions, members, conversations, accounts };
     return conversations.filter((c) => {
-      if (!myIds.includes(c.accountId)) return false;
+      /* Có phiên → theo thành viên phiên; không có phiên → theo phân bổ tài khoản */
+      if (!permissionIn(c.id, CURRENT_STAFF, st)) return false;
+      if (!activeSessionOf(c.id, sessions) && !myIds.includes(c.accountId)) return false;
       if (accountFilter && c.accountId !== accountFilter) return false;
       if (tab === 'unread' && c.unread === 0 && !c.markedUnread) return false;
       /* Đang tìm kiếm → tìm trên cả 2 nhóm */
@@ -389,11 +416,13 @@ const ZaloChat: React.FC = () => {
       }
       return true;
     });
-  }, [conversations, myAccounts, accountFilter, tab, keyword, sessions, group]);
+  }, [conversations, myAccounts, accountFilter, tab, keyword, sessions, group, members, accounts]);
 
   const active = conversations.find((c) => c.id === activeId);
   const activeAccount = active ? accountById(active.accountId) : undefined;
-  const canSend = activeAccount?.status === 'CONNECTED';
+  const myPerm = active ? permissionIn(active.id, CURRENT_STAFF, { sessions, members, conversations, accounts }) : null;
+  const viewOnly = myPerm === 'VIEW';
+  const canSend = activeAccount?.status === 'CONNECTED' && myPerm === 'CHAT';
   const activeMessages = useMemo(() => messages.filter((m) => m.conversationId === activeId && !m.deleted), [messages, activeId]);
   const convSessions: ZaloOrderSession[] = active ? [...sessionsOfConversation(active.id, sessions)].reverse() : [];
   const activeSession = active ? activeSessionOf(active.id, sessions) : undefined;
@@ -424,7 +453,7 @@ const ZaloChat: React.FC = () => {
   );
 
   const unreadTotal = conversations
-    .filter((c) => myAccounts.some((a) => a.id === c.accountId))
+    .filter((c) => permissionIn(c.id, CURRENT_STAFF, { sessions, members, conversations, accounts }))
     .reduce((s, c) => s + c.unread, 0);
 
   const pushSelfMessage = (partial: Partial<ZaloMessage>) => {
@@ -436,6 +465,10 @@ const ZaloChat: React.FC = () => {
   const startSession = (orderId: string) => {
     if (!active) return;
     const r = tryStartOrderSession(active.id, orderId, CURRENT_STAFF);
+    if (r.result === 'denied') {
+      setToast(r.error ?? '');
+      return;
+    }
     if (r.conversationId !== active.id) setActiveId(r.conversationId);
     if (r.result === 'started') setToast(`Đã bắt đầu phiên xử lý đơn ${orderId}. Tin nhắn từ giờ sẽ gắn với đơn này.`);
     if (r.result === 'added') setToast(`Đã thêm đơn ${orderId} vào phiên. Tin nhắn từ giờ gắn với mọi đơn trong phiên.`);
@@ -467,6 +500,7 @@ const ZaloChat: React.FC = () => {
         <span className="fixed right-6 top-20 z-[110] text-sm text-gray-700 bg-white border rounded px-3 py-1.5 shadow-lg">{toast}</span>
       )}
       <LockAlertToast onOpen={openConversation} />
+      <SessionMembersModal conversationId={membersOpen && active ? active.id : null} onClose={() => setMembersOpen(false)} onToast={setToast} />
 
 
       <div className="flex flex-1 min-h-0 overflow-hidden bg-white">
@@ -772,13 +806,18 @@ const ZaloChat: React.FC = () => {
                     Đang xử lý {activeOrders.length > 1 ? `${activeOrders.length} đơn` : 'đơn'}{' '}
                     <b className="text-gray-800">{activeOrders.map((x) => x.orderId).join(', ')}</b> · từ {activeSession.startedAt}
                   </span>
-                  <button
-                    type="button"
-                    onClick={endSession}
-                    className="ml-auto shrink-0 text-gray-500 hover:text-gray-800 hover:underline"
-                  >
-                    Kết thúc phiên
-                  </button>
+                  <span className="ml-auto" />
+                  <SessionMembersStack conversationId={active.id} onClick={() => setMembersOpen(true)} />
+                  {viewOnly && <span className="shrink-0 text-[11px] font-medium bg-gray-100 text-gray-600 rounded px-1.5 py-0.5">Chỉ xem</span>}
+                  {(myPerm === 'CHAT' || canManageMembers(active.id)) && (
+                    <button
+                      type="button"
+                      onClick={endSession}
+                      className="shrink-0 text-gray-500 hover:text-gray-800 hover:underline"
+                    >
+                      Kết thúc phiên
+                    </button>
+                  )}
                 </div>
               )}
               {sessionFilter && (
@@ -823,6 +862,7 @@ const ZaloChat: React.FC = () => {
                         }}
                         onAction={setToast}
                         peer={active.type === 'USER' ? { name: active.name, src: active.avatarUrl } : undefined}
+                        readOnly={myPerm !== 'CHAT'}
                       />
                       )}
                     </React.Fragment>
@@ -845,7 +885,7 @@ const ZaloChat: React.FC = () => {
                 recipientName={active.name}
                 disabled={!canSend}
                 disabledReason={
-                  activeAccount.status === 'LOCKED'
+                  activeAccount.status === 'LOCKED' || myPerm !== 'CHAT'
                     ? ''
                     : `Tài khoản ${activeAccount.displayName} mất kết nối, không thể gửi tin.`
                 }
@@ -854,6 +894,7 @@ const ZaloChat: React.FC = () => {
                 onSend={pushSelfMessage}
                 notice={
                   <>
+                    {myPerm !== 'CHAT' && activeAccount.status !== 'LOCKED' && <ViewOnlyNotice />}
                     <AccountLockedNotice conversation={active} account={activeAccount} onOpen={openConversation} />
                     {activeAccount?.status !== 'LOCKED' && <StrangerBlockedNotice conversation={active} accountName={activeAccount?.displayName} compact={false} />}
                   </>
@@ -930,17 +971,17 @@ const ZaloChat: React.FC = () => {
                           </div>
                         );
                       })}
-                      <button
+                      {myPerm === 'CHAT' && <button
                         type="button"
                         onClick={() => setLinkModal(true)}
                         className="w-full h-8 rounded border border-dashed border-gray-300 text-[12px] text-gray-500 hover:text-vetc-green hover:border-vetc-green flex items-center justify-center gap-1"
                       >
                         <Plus size={13} /> {activeOrders.length ? 'Thêm đơn vào phiên' : 'Gắn đơn cứu hộ'}
-                      </button>
+                      </button>}
                     </div>
                   </div>
 
-                  {suggestedOrders.length > 0 && (
+                  {suggestedOrders.length > 0 && myPerm === 'CHAT' && (
                     <div>
                       <div className="text-[11px] font-bold uppercase text-gray-500 mb-2">Đơn đang xử lý của khách (chưa trong phiên)</div>
                       <div className="space-y-1.5">

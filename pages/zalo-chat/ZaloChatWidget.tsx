@@ -42,6 +42,8 @@ import {
   updateMessage,
   useZaloState,
   setMarkedUnread,
+  permissionIn,
+  canManageMembers,
 } from '../../data/zaloChatStore';
 import {
   Avatar,
@@ -63,6 +65,9 @@ import {
   orderStatusText,
   sendSelfMessage,
   titleCaseName,
+  SessionMembersModal,
+  SessionMembersStack,
+  ViewOnlyNotice,
 } from './zaloChatShared';
 
 type View = 'list' | 'chat' | 'new';
@@ -79,7 +84,8 @@ const inputSm =
 const ZaloChatWidget: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { accounts, conversations, messages, orderContext, sessions, widgetRequest } = useZaloState();
+  const { accounts, conversations, messages, orderContext, sessions, widgetRequest, members } = useZaloState();
+  const [membersOpen, setMembersOpen] = useState(false);
 
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>('list');
@@ -103,12 +109,17 @@ const ZaloChatWidget: React.FC = () => {
   const myAccounts = useMemo(() => accounts.filter((a) => a.assignedStaff.includes(CURRENT_STAFF)), [accounts]);
   const myAccountIds = myAccounts.map((a) => a.id);
   const connectedAccounts = myAccounts.filter((a) => a.status === 'CONNECTED');
-  const myConversations = conversations.filter((c) => myAccountIds.includes(c.accountId));
+  /* Có phiên → theo thành viên phiên; không có phiên → theo phân bổ tài khoản */
+  const permState = { sessions, members, conversations, accounts };
+  const myConversations = conversations.filter(
+    (c) => permissionIn(c.id, CURRENT_STAFF, permState) && (activeSessionOf(c.id, sessions) || myAccountIds.includes(c.accountId)),
+  );
   const unreadTotal = myConversations.reduce((s, c) => s + c.unread, 0);
 
   const active = activeId ? conversations.find((c) => c.id === activeId) : undefined;
   const activeAccount = active ? accounts.find((a) => a.id === active.accountId) : undefined;
-  const canSend = activeAccount?.status === 'CONNECTED';
+  const myPerm = active ? permissionIn(active.id, CURRENT_STAFF, permState) : null;
+  const canSend = activeAccount?.status === 'CONNECTED' && myPerm === 'CHAT';
   const activeMessages = useMemo(() => messages.filter((m) => m.conversationId === activeId && !m.deleted), [messages, activeId]);
   const lastSelfId = [...activeMessages].reverse().find((m) => m.isSelf && !m.system)?.msgId;
 
@@ -208,7 +219,20 @@ const ZaloChatWidget: React.FC = () => {
           ? titleCaseName(order.customer.name)
           : `Khách ${phone}`;
       const id = findOrCreateConversation({ accountId, phone, name });
-      openChat(newOrderId ? tryStartOrderSession(id, newOrderId, CURRENT_STAFF).conversationId : id);
+      if (newOrderId) {
+        const r = tryStartOrderSession(id, newOrderId, CURRENT_STAFF);
+        if (r.result === 'denied') {
+          setNewError(r.error ?? '');
+          return;
+        }
+        openChat(r.conversationId);
+        return;
+      }
+      if (!permissionIn(id)) {
+        setNewError('SĐT đang trong phiên của nhân viên khác. Liên hệ chủ phiên để được thêm vào phiên.');
+        return;
+      }
+      openChat(id);
     }, 800);
   };
 
@@ -437,6 +461,7 @@ const ZaloChatWidget: React.FC = () => {
       {view === 'chat' && active && (
         <>
           <MovedFromBar compact conversation={active} onOpen={openChat} />
+          <SessionMembersModal conversationId={membersOpen ? active.id : null} onClose={() => setMembersOpen(false)} />
           {active.type === 'USER' && activeAccount?.status !== 'LOCKED' && (activeSession || (orderContext && !isOrderTerminal(orderContext.status))) && (
           <div className="shrink-0 px-3 py-1.5 border-b flex items-center gap-1.5 min-h-[34px] text-[11px] bg-white text-gray-500">
             {activeSession && (
@@ -447,7 +472,9 @@ const ZaloChatWidget: React.FC = () => {
                 </span>
               </>
             )}
-            {orderContext && !isOrderTerminal(orderContext.status) && !activeOrders.some((x) => x.orderId === orderContext.orderId) && (
+            {activeSession && <SessionMembersStack conversationId={active.id} onClick={() => setMembersOpen(true)} />}
+            {activeSession && myPerm === 'VIEW' && <span className="shrink-0 text-[10px] font-medium bg-gray-100 text-gray-600 rounded px-1">Chỉ xem</span>}
+            {myPerm === 'CHAT' && orderContext && !isOrderTerminal(orderContext.status) && !activeOrders.some((x) => x.orderId === orderContext.orderId) && (
               <button
                 type="button"
                 onClick={() => openChat(tryStartOrderSession(active.id, orderContext.orderId, CURRENT_STAFF).conversationId)}
@@ -456,7 +483,7 @@ const ZaloChatWidget: React.FC = () => {
                 {activeSession ? `+ Thêm ${orderContext.orderId} vào phiên` : `+ Gắn đơn ${orderContext.orderId}`}
               </button>
             )}
-            {activeSession && (
+            {activeSession && (myPerm === 'CHAT' || canManageMembers(active.id)) && (
               <button
                 type="button"
                 onClick={() => endConversationSession(active.id, CURRENT_STAFF)}
@@ -498,6 +525,7 @@ const ZaloChatWidget: React.FC = () => {
                         textRef.current?.focus();
                       }}
                       peer={active.type === 'USER' ? { name: active.name, src: active.avatarUrl } : undefined}
+                      readOnly={myPerm !== 'CHAT'}
                     />
                   )}
                 </React.Fragment>
@@ -520,12 +548,13 @@ const ZaloChatWidget: React.FC = () => {
             ref={textRef}
             recipientName={active.name}
             disabled={!canSend}
-            disabledReason={activeAccount?.status === 'LOCKED' ? '' : 'Tài khoản Zalo mất kết nối, không thể gửi tin.'}
+            disabledReason={activeAccount?.status === 'LOCKED' || myPerm !== 'CHAT' ? '' : 'Tài khoản Zalo mất kết nối, không thể gửi tin.'}
             quoteMsg={quoteMsg}
             onCancelQuote={() => setQuoteMsg(null)}
             onSend={send}
             notice={
               <>
+                {myPerm !== 'CHAT' && activeAccount?.status !== 'LOCKED' && <ViewOnlyNotice compact />}
                 <AccountLockedNotice compact conversation={active} account={activeAccount} onOpen={openChat} />
                 {activeAccount?.status !== 'LOCKED' && <StrangerBlockedNotice conversation={active} accountName={activeAccount?.displayName} compact />}
               </>

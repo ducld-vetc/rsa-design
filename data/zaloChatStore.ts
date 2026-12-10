@@ -13,6 +13,51 @@ import {
 
 /** Nhân viên đang đăng nhập (demo) */
 export const CURRENT_STAFF = 'rsa_test1';
+/** Demo: nhân viên hiện tại là RSA_ADMIN? (admin xem mọi phiên, quản lý thành viên mọi phiên) */
+export const CURRENT_IS_ADMIN = false;
+
+/**
+ * Thành viên phiên (chốt 10/12/2026) — bảng zalo_session_staff:
+ * - Người mở phiên = chủ phiên, quyền CHAT, không bỏ / hạ quyền được.
+ * - Chủ phiên + RSA_ADMIN thêm / bỏ thành viên, đổi quyền VIEW ↔ CHAT.
+ * - Hội thoại đang có phiên: chỉ thành viên phiên thấy (phân bổ tài khoản Zalo không đủ).
+ * - Hội thoại không có phiên: như cũ, theo phân bổ tài khoản.
+ */
+export type SessionPermission = 'VIEW' | 'CHAT';
+export type ZaloSessionMember = {
+  /** Khóa phiên = sessionId ?? id của đơn đầu tiên trong phiên */
+  sessionKey: string;
+  staff: string;
+  permission: SessionPermission;
+  isOwner: boolean;
+  addedBy: string;
+  addedAt: string;
+};
+
+export const sessionKeyOf = (ss: { id: string; sessionId?: string }) => ss.sessionId ?? ss.id;
+
+/** Demo: chủ phiên = người mở; rsa_test1 lần lượt là thành viên Xem / không thuộc phiên của người khác */
+const buildInitialMembers = (): ZaloSessionMember[] => {
+  const list: ZaloSessionMember[] = [];
+  const seen = new Set<string>();
+  let i = 0;
+  INITIAL_SESSIONS.filter((x) => x.status === 'ACTIVE').forEach((ss) => {
+    const key = sessionKeyOf(ss);
+    if (seen.has(key)) return;
+    seen.add(key);
+    const owner = ss.startedBy;
+    list.push({ sessionKey: key, staff: owner, permission: 'CHAT', isOwner: true, addedBy: owner, addedAt: ss.startedAt });
+    if (owner === CURRENT_STAFF) {
+      if (ss.conversationId === 'cv-1')
+        list.push({ sessionKey: key, staff: 'hieund2', permission: 'VIEW', isOwner: false, addedBy: owner, addedAt: ss.startedAt });
+      return;
+    }
+    /* Xen kẽ: thành viên quyền Xem / không thuộc phiên (không thấy hội thoại) */
+    if (i++ % 2 === 1) return;
+    list.push({ sessionKey: key, staff: CURRENT_STAFF, permission: 'VIEW', isOwner: false, addedBy: owner, addedAt: ss.startedAt });
+  });
+  return list;
+};
 
 /**
  * Store demo dùng chung giữa màn "Tài khoản Zalo" và "Chat Zalo".
@@ -27,6 +72,7 @@ type ZaloState = {
   conversations: ZaloConversation[];
   messages: ZaloMessage[];
   sessions: ZaloOrderSession[];
+  members: ZaloSessionMember[];
   /** Yêu cầu mở widget tới 1 hội thoại (vd: bấm Chat Zalo ở chi tiết đơn) */
   widgetRequest: { conversationId: string; nonce: number } | null;
   /** Cảnh báo tài khoản vừa bị Zalo khóa (hiện thông báo nổi 1 lần ở trang chat / widget) */
@@ -39,6 +85,7 @@ let state: ZaloState = {
   conversations: INITIAL_CONVERSATIONS,
   messages: INITIAL_MESSAGES,
   sessions: INITIAL_SESSIONS,
+  members: buildInitialMembers(),
   widgetRequest: null,
   lockAlert: null,
 };
@@ -174,7 +221,15 @@ export const startOrderSession = (conversationId: string, orderId: string, by: s
     startedAt: nowDateTime(),
     startedBy: by,
   };
-  setZaloState((prev) => ({ ...prev, sessions: [...prev.sessions, session] }));
+  const isNew = current.length === 0;
+  setZaloState((prev) => ({
+    ...prev,
+    sessions: [...prev.sessions, session],
+    members:
+      isNew && by !== 'hệ thống'
+        ? [...prev.members, { sessionKey: sessionKeyOf(session), staff: by, permission: 'CHAT', isOwner: true, addedBy: by, addedAt: session.startedAt }]
+        : prev.members,
+  }));
   addMessage({
     msgId: `sys-${Date.now()}-s`,
     conversationId,
@@ -201,12 +256,20 @@ export const tryStartOrderSession = (
   conversationId: string,
   orderId: string,
   by: string,
-): { result: 'started' | 'added' | 'existing'; conversationId: string } => {
+): { result: 'started' | 'added' | 'existing' | 'denied'; conversationId: string; error?: string } => {
   const conv = state.conversations.find((c) => c.id === conversationId);
   const phoneActive = conv?.phone ? activeSessionOfPhone(conv.phone) : undefined;
   const target = phoneActive?.conversationId ?? conversationId;
   const current = activeOrdersOf(target);
   if (current.some((x) => x.orderId === orderId)) return { result: 'existing', conversationId: target };
+  if (current.length && !canChatIn(target, by)) {
+    const owner = sessionOwnerOf(target);
+    return {
+      result: 'denied',
+      conversationId: target,
+      error: `SĐT đang trong phiên của ${owner ?? 'nhân viên khác'}. Liên hệ chủ phiên để được thêm vào phiên.`,
+    };
+  }
   startOrderSession(target, orderId, by);
   return { result: current.length ? 'added' : 'started', conversationId: target };
 };
@@ -295,6 +358,8 @@ export const activateChatForOrder = (input: {
   }
   const existedActive = byOrder.find((x) => x.status === 'ACTIVE');
   if (existedActive) {
+    if (!canSeeConversationId(existedActive.conversationId))
+      return { ok: false, error: `Đơn đang trong phiên của ${sessionOwnerOf(existedActive.conversationId) ?? 'nhân viên khác'}. Liên hệ chủ phiên để được thêm vào phiên.` };
     requestOpenWidget(existedActive.conversationId);
     return { ok: true, conversationId: existedActive.conversationId, startedSession: false };
   }
@@ -306,6 +371,7 @@ export const activateChatForOrder = (input: {
     ? phoneActive.conversationId
     : findOrCreateConversation({ accountId, phone: input.phone, name: input.name });
   const r = tryStartOrderSession(conversationId, input.orderId, CURRENT_STAFF);
+  if (r.result === 'denied') return { ok: false, error: r.error ?? 'Không có quyền trên phiên này.' };
   requestOpenWidget(r.conversationId);
   return { ok: true, conversationId: r.conversationId, startedSession: r.result !== 'existing' };
 };
@@ -435,7 +501,13 @@ export const switchConversationAccount = (conversationId: string, by: string): s
 
   notice(conversationId, `Tài khoản ${from.displayName} bị Zalo khóa. Hội thoại đã chuyển sang tài khoản ${target.displayName}.`);
   notice(newId, `Tiếp nhận từ tài khoản ${from.displayName} (bị Zalo khóa)`);
+  const oldMembers = session ? membersOfKey(sessionKeyOf(session)) : [];
   orders.forEach((x) => startOrderSession(newId!, x.orderId, 'hệ thống'));
+  const newSession = activeSessionOf(newId);
+  if (newSession && oldMembers.length) {
+    const key = sessionKeyOf(newSession);
+    setZaloState((prev) => ({ ...prev, members: [...prev.members, ...oldMembers.map((m) => ({ ...m, sessionKey: key }))] }));
+  }
 
   /* Tin giới thiệu + lời mời kết bạn để khách biết nhắn ở đâu (tin gửi vào tài khoản cũ sẽ mất) */
   const introId = uid('m');
@@ -492,3 +564,80 @@ export const lockAccount = (accountId: string) => {
 };
 
 export const dismissLockAlert = () => setZaloState((prev) => ({ ...prev, lockAlert: null }));
+
+/* ------------------------------------------------------------------ */
+/* Thành viên phiên & quyền                                            */
+/* ------------------------------------------------------------------ */
+export const membersOfKey = (key: string, members = state.members) => members.filter((m) => m.sessionKey === key);
+
+/** Thành viên của phiên đang mở trong hội thoại ([] nếu không có phiên) */
+export const sessionMembersOf = (conversationId: string, sessions = state.sessions, members = state.members) => {
+  const ss = activeSessionOf(conversationId, sessions);
+  return ss ? membersOfKey(sessionKeyOf(ss), members) : [];
+};
+
+export const sessionOwnerOf = (conversationId: string) => sessionMembersOf(conversationId).find((m) => m.isOwner)?.staff;
+
+/** Quyền của nhân viên trên hội thoại: CHAT / VIEW / null (không thấy) */
+export const permissionIn = (
+  conversationId: string,
+  staff = CURRENT_STAFF,
+  st: Pick<ZaloState, 'sessions' | 'members' | 'conversations' | 'accounts'> = state,
+): SessionPermission | null => {
+  const conv = st.conversations.find((c) => c.id === conversationId);
+  if (!conv) return null;
+  if (activeSessionOf(conversationId, st.sessions)) {
+    const me = sessionMembersOf(conversationId, st.sessions, st.members).find((m) => m.staff === staff);
+    if (me) return me.permission;
+    return staff === CURRENT_STAFF && CURRENT_IS_ADMIN ? 'VIEW' : null;
+  }
+  const acc = st.accounts.find((a) => a.id === conv.accountId);
+  return acc?.assignedStaff.includes(staff) ? 'CHAT' : null;
+};
+
+export const canChatIn = (conversationId: string, staff = CURRENT_STAFF) => permissionIn(conversationId, staff) === 'CHAT';
+export const canSeeConversationId = (conversationId: string, staff = CURRENT_STAFF) => permissionIn(conversationId, staff) !== null;
+
+/** Chủ phiên hoặc RSA_ADMIN được quản lý thành viên */
+export const canManageMembers = (conversationId: string, staff = CURRENT_STAFF) =>
+  (staff === CURRENT_STAFF && CURRENT_IS_ADMIN) || sessionOwnerOf(conversationId) === staff;
+
+const PERM_TEXT: Record<SessionPermission, string> = { VIEW: 'Xem', CHAT: 'Chat' };
+
+export const addSessionMembers = (conversationId: string, staffs: string[], permission: SessionPermission, by = CURRENT_STAFF) => {
+  const ss = activeSessionOf(conversationId);
+  if (!ss || !canManageMembers(conversationId, by)) return;
+  const key = sessionKeyOf(ss);
+  const existing = new Set(membersOfKey(key).map((m) => m.staff));
+  const added = staffs.filter((x) => !existing.has(x));
+  if (!added.length) return;
+  const at = nowDateTime();
+  setZaloState((prev) => ({
+    ...prev,
+    members: [...prev.members, ...added.map((staff) => ({ sessionKey: key, staff, permission, isOwner: false, addedBy: by, addedAt: at }))],
+  }));
+  notice(conversationId, `${by} đã thêm ${added.join(', ')} vào phiên (quyền ${PERM_TEXT[permission]})`, by);
+};
+
+export const setSessionMemberPermission = (conversationId: string, staff: string, permission: SessionPermission, by = CURRENT_STAFF) => {
+  const ss = activeSessionOf(conversationId);
+  if (!ss || !canManageMembers(conversationId, by)) return;
+  const key = sessionKeyOf(ss);
+  const m = membersOfKey(key).find((x) => x.staff === staff);
+  if (!m || m.isOwner || m.permission === permission) return;
+  setZaloState((prev) => ({
+    ...prev,
+    members: prev.members.map((x) => (x.sessionKey === key && x.staff === staff ? { ...x, permission } : x)),
+  }));
+  notice(conversationId, `${by} đã đổi quyền của ${staff} thành ${PERM_TEXT[permission]}`, by);
+};
+
+export const removeSessionMember = (conversationId: string, staff: string, by = CURRENT_STAFF) => {
+  const ss = activeSessionOf(conversationId);
+  if (!ss || !canManageMembers(conversationId, by)) return;
+  const key = sessionKeyOf(ss);
+  const m = membersOfKey(key).find((x) => x.staff === staff);
+  if (!m || m.isOwner) return;
+  setZaloState((prev) => ({ ...prev, members: prev.members.filter((x) => !(x.sessionKey === key && x.staff === staff)) }));
+  notice(conversationId, `${by} đã bỏ ${staff} khỏi phiên`, by);
+};

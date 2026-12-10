@@ -24,8 +24,11 @@ import {
   Reply,
   Undo2,
   Users,
+  Eye,
+  Crown,
 } from 'lucide-react';
-import type { DemoOrderRow, ZaloAccount, ZaloConversation, ZaloMessage } from '../../data/zaloChatMockData';
+import { ZALO_STAFF, type DemoOrderRow, type ZaloAccount, type ZaloConversation, type ZaloMessage } from '../../data/zaloChatMockData';
+import { addSessionMembers, canManageMembers, removeSessionMember, sessionMembersOf, setSessionMemberPermission, type SessionPermission } from '../../data/zaloChatStore';
 import { addMessage, toggleReaction, deleteMessageForMe, recallMessage, simulateCustomerReply, dismissLockAlert, switchConversationAccount, messageOrderIds, useZaloState, isViewingConversation, nowTime, updateConversation, updateMessage, getZaloState } from '../../data/zaloChatStore';
 
 export { CURRENT_STAFF } from '../../data/zaloChatStore';
@@ -101,7 +104,7 @@ export const QUICK_REACTIONS: { code: string; emoji: string; label: string }[] =
 const reactionEmoji = (code: string) => QUICK_REACTIONS.find((r) => r.code === code)?.emoji ?? '👍';
 
 /** Nút thả cảm xúc (hiện khi rê chuột vào tin) + chip cảm xúc đã thả */
-const ReactionBar: React.FC<{ m: ZaloMessage }> = ({ m }) => {
+const ReactionBar: React.FC<{ m: ZaloMessage; readOnly?: boolean }> = ({ m, readOnly }) => {
   const [picker, setPicker] = useState(false);
   /* Rời chuột → đóng sau một nhịp, để kịp di chuột từ nút sang bảng cảm xúc (vào lại thì huỷ đóng) */
   const closeTimer = useRef<number | null>(null);
@@ -131,7 +134,7 @@ const ReactionBar: React.FC<{ m: ZaloMessage }> = ({ m }) => {
         <button
           type="button"
           title={who}
-          onClick={() => mine && toggleReaction(m.msgId, mine.code, mine.by)}
+          onClick={() => !readOnly && mine && toggleReaction(m.msgId, mine.code, mine.by)}
           className="h-5 px-1.5 rounded-full bg-white border border-gray-200 shadow-sm flex items-center gap-0.5 text-[11px] leading-none"
         >
           {grouped.map((g) => (
@@ -140,7 +143,7 @@ const ReactionBar: React.FC<{ m: ZaloMessage }> = ({ m }) => {
           {list.length > 1 && <span className="ml-0.5 text-gray-500">{list.length}</span>}
         </button>
       )}
-      <div className="relative">
+      {!readOnly && <div className="relative">
         <button
           type="button"
           onMouseEnter={openPicker}
@@ -179,7 +182,7 @@ const ReactionBar: React.FC<{ m: ZaloMessage }> = ({ m }) => {
           </div>
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 };
@@ -213,7 +216,9 @@ export const MessageBubble: React.FC<{
    * null = tin lỗi nằm giữa chuỗi → ẩn dòng lỗi. undefined = hiện lỗi riêng như cũ.
    */
   failedGroup?: ZaloMessage[] | null;
-}> = ({ m, showSender, isLastSelf, group = false, showMeta = true, runStart = false, onReply, onAction, peer, failedGroup }) => {
+  /** Thành viên quyền Xem: không trả lời, thả cảm xúc, thu hồi, gửi lại */
+  readOnly?: boolean;
+}> = ({ m, showSender, isLastSelf, group = false, showMeta = true, runStart = false, onReply, onAction, peer, failedGroup, readOnly = false }) => {
   const [menu, setMenu] = useState(false);
   const align = m.isSelf ? 'justify-end' : 'justify-start';
   const bubble = m.isSelf ? 'bg-[#E5EFFF] text-[#081C36] border border-[#C7E0FF]' : 'bg-white text-[#081C36] border border-white';
@@ -337,7 +342,7 @@ export const MessageBubble: React.FC<{
         <div className={`flex items-center gap-1 ${m.isSelf ? 'flex-row-reverse' : ''}`}>
           <div className={`relative ${!m.recalled && (m.reactions?.length ?? 0) > 0 ? 'mb-3' : ''}`}>
             {body}
-            {!m.recalled && m.status !== 'failed' && <ReactionBar m={m} />}
+            {!m.recalled && m.status !== 'failed' && <ReactionBar m={m} readOnly={readOnly} />}
           </div>
           {m.status === 'failed' && !m.recalled && (
             <span title={m.error ? `Không gửi được · ${m.error}` : 'Không gửi được'} className="shrink-0 text-red-500">
@@ -345,7 +350,7 @@ export const MessageBubble: React.FC<{
             </span>
           )}
           <div className={`${menu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity flex items-center gap-0.5`}>
-            {!m.recalled && (
+            {!m.recalled && !readOnly && (
               <button type="button" onClick={onReply} className="p-1 rounded hover:bg-gray-200 text-gray-500" title="Trả lời">
                 <Reply size={14} />
               </button>
@@ -378,7 +383,7 @@ export const MessageBubble: React.FC<{
                         <Copy size={14} className="text-gray-400" /> Sao chép
                       </button>
                     )}
-                    {m.isSelf && !m.recalled && m.status !== 'failed' && (
+                    {m.isSelf && !m.recalled && m.status !== 'failed' && !readOnly && (
                       <button
                         type="button"
                         onClick={() => {
@@ -391,7 +396,7 @@ export const MessageBubble: React.FC<{
                         <Undo2 size={14} className="text-gray-400" /> Thu hồi
                       </button>
                     )}
-                    <button
+                    {!readOnly && <button
                       type="button"
                       onClick={() => {
                         deleteMessageForMe(m.msgId);
@@ -401,7 +406,7 @@ export const MessageBubble: React.FC<{
                       className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-red-50 text-red-600 text-left"
                     >
                       <Trash2 size={14} /> Xóa chỉ ở phía tôi
-                    </button>
+                    </button>}
                   </div>
                 </>
               )}
@@ -414,13 +419,13 @@ export const MessageBubble: React.FC<{
             <span className="text-[11px] text-red-500 mt-0.5 flex items-center gap-1">
               <AlertCircle size={12} /> {list.length > 1 ? `${list.length} tin không gửi được` : 'Không gửi được'}
               {m.error ? ` · ${m.error}` : ''}
-              <button
+              {!readOnly && <button
                 type="button"
                 onClick={() => list.forEach(retrySelfMessage)}
                 className="ml-1 inline-flex items-center gap-0.5 font-semibold text-[#0068FF] hover:underline"
               >
                 <RotateCw size={11} /> {list.length > 1 ? 'Gửi lại tất cả' : 'Gửi lại'}
-              </button>
+              </button>}
             </span>
           );
         })()}
@@ -885,4 +890,183 @@ export const failedGroupAt = (list: ZaloMessage[], i: number): ZaloMessage[] | n
   const group = [m];
   for (let j = i - 1; j >= 0 && same(list[j]); j--) group.unshift(list[j]);
   return group;
+};
+
+/* ------------------------------------------------------------------ */
+/* Thành viên phiên                                                    */
+/* ------------------------------------------------------------------ */
+export const staffFullName = (u: string) => ZALO_STAFF.find((s) => s.username === u)?.fullName ?? u;
+
+/** Thanh xám thay ô nhập khi nhân viên chỉ có quyền Xem */
+export const ViewOnlyNotice: React.FC<{ compact?: boolean }> = ({ compact }) => (
+  <div className={`${compact ? 'px-3 py-2 text-[12px]' : 'px-4 py-2.5 text-[13px]'} bg-gray-100 border-b border-gray-200 text-gray-600 flex items-center gap-2`}>
+    <Eye size={14} className="shrink-0" /> Bạn chỉ có quyền xem phiên này. Liên hệ chủ phiên để được cấp quyền chat.
+  </div>
+);
+
+/** Avatar chồng nhau của thành viên phiên (tối đa 3 + "+n") → mở popup Thành viên phiên */
+export const SessionMembersStack: React.FC<{ conversationId: string; onClick: () => void }> = ({ conversationId, onClick }) => {
+  const { sessions, members } = useZaloState();
+  const list = sessionMembersOf(conversationId, sessions, members);
+  if (!list.length) return null;
+  return (
+    <button type="button" onClick={onClick} title="Thành viên phiên" className="shrink-0 flex items-center -space-x-1.5 hover:opacity-80">
+      {list.slice(0, 3).map((m) => (
+        <span key={m.staff} className="rounded-full ring-2 ring-white">
+          <Avatar name={staffFullName(m.staff)} src={senderAvatarUrl(staffFullName(m.staff))} size="w-5 h-5" />
+        </span>
+      ))}
+      {list.length > 3 && (
+        <span className="w-5 h-5 rounded-full ring-2 ring-white bg-gray-200 text-[9px] font-bold text-gray-600 flex items-center justify-center">+{list.length - 3}</span>
+      )}
+    </button>
+  );
+};
+
+/** Popup Thành viên phiên: chủ phiên / RSA_ADMIN thêm, bỏ, đổi quyền; người khác chỉ xem danh sách */
+export const SessionMembersModal: React.FC<{ conversationId: string | null; onClose: () => void; onToast?: (t: string) => void }> = ({
+  conversationId,
+  onClose,
+  onToast,
+}) => {
+  const { sessions, members } = useZaloState();
+  const [picked, setPicked] = useState<string[]>([]);
+  const [perm, setPerm] = useState<SessionPermission>('VIEW');
+  const [kw, setKw] = useState('');
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  useEffect(() => {
+    setPicked([]);
+    setPerm('VIEW');
+    setKw('');
+    setConfirmRemove(null);
+  }, [conversationId]);
+  if (!conversationId) return null;
+  const list = sessionMembersOf(conversationId, sessions, members);
+  const manage = canManageMembers(conversationId);
+  const inList = new Set(list.map((m) => m.staff));
+  const k = kw.trim().toLowerCase();
+  const candidates = ZALO_STAFF.filter((s) => !inList.has(s.username) && (!k || `${s.username} ${s.fullName}`.toLowerCase().includes(k)));
+  return (
+    <div className="fixed inset-0 z-[120] bg-black/30 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="w-full max-w-md bg-white rounded-lg shadow-xl flex flex-col max-h-[80vh]" onClick={(e) => e.stopPropagation()}>
+        <div className="px-4 py-3 border-b flex items-center">
+          <Users size={16} className="text-gray-500 mr-2" />
+          <h3 className="font-bold text-gray-800">Thành viên phiên ({list.length})</h3>
+          <button type="button" onClick={onClose} className="ml-auto p-1 rounded hover:bg-gray-100 text-gray-500">
+            <X size={16} />
+          </button>
+        </div>
+        <div className="overflow-y-auto">
+          {!list.length && <div className="p-4 text-sm text-gray-500">Hội thoại không có phiên đang mở.</div>}
+          {list.map((m) => (
+            <div key={m.staff} className="px-4 py-2.5 flex items-center gap-3 border-b border-gray-100">
+              <Avatar name={staffFullName(m.staff)} src={senderAvatarUrl(staffFullName(m.staff))} size="w-8 h-8" />
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium text-gray-800 flex items-center gap-1.5">
+                  <span className="truncate">{staffFullName(m.staff)}</span>
+                  {m.staff === CURRENT_STAFF && <span className="text-[11px] text-gray-400">(bạn)</span>}
+                  {m.isOwner && (
+                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1">
+                      <Crown size={10} /> Chủ phiên
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-gray-400 truncate">
+                  {m.staff} · {m.isOwner ? `Mở phiên lúc ${m.addedAt}` : `Thêm bởi ${m.addedBy} · ${m.addedAt}`}
+                </div>
+              </div>
+              {manage && !m.isOwner ? (
+                <>
+                  <select
+                    value={m.permission}
+                    onChange={(e) => {
+                      setSessionMemberPermission(conversationId, m.staff, e.target.value as SessionPermission);
+                      onToast?.(`Đã đổi quyền của ${staffFullName(m.staff)}`);
+                    }}
+                    className="h-7 text-[12px] border border-gray-300 rounded px-1 bg-white"
+                  >
+                    <option value="VIEW">Xem</option>
+                    <option value="CHAT">Chat</option>
+                  </select>
+                  {confirmRemove === m.staff ? (
+                    <span className="flex items-center gap-1 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          removeSessionMember(conversationId, m.staff);
+                          setConfirmRemove(null);
+                          onToast?.(`Đã bỏ ${staffFullName(m.staff)} khỏi phiên`);
+                        }}
+                        className="px-1.5 py-0.5 rounded bg-red-600 text-white font-bold"
+                      >
+                        Bỏ
+                      </button>
+                      <button type="button" onClick={() => setConfirmRemove(null)} className="px-1 text-gray-500 hover:underline">
+                        Hủy
+                      </button>
+                    </span>
+                  ) : (
+                    <button type="button" title="Bỏ khỏi phiên" onClick={() => setConfirmRemove(m.staff)} className="p-1 rounded hover:bg-red-50 text-gray-400 hover:text-red-600">
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </>
+              ) : (
+                <span className={`text-[11px] font-medium rounded px-1.5 py-0.5 ${m.permission === 'CHAT' ? 'bg-blue-50 text-[#0068FF]' : 'bg-gray-100 text-gray-600'}`}>
+                  {m.permission === 'CHAT' ? 'Chat' : 'Xem'}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+        {manage && list.length > 0 ? (
+          <div className="border-t p-4 space-y-2 bg-gray-50 rounded-b-lg">
+            <div className="text-[12px] font-bold text-gray-700">Thêm nhân viên</div>
+            <input
+              value={kw}
+              onChange={(e) => setKw(e.target.value)}
+              placeholder="Tìm theo tên / username"
+              className="w-full h-8 px-2 text-sm border border-gray-300 rounded bg-white outline-none focus:border-vetc-green"
+            />
+            <div className="max-h-32 overflow-y-auto bg-white border border-gray-200 rounded">
+              {candidates.length === 0 && <div className="p-2 text-[12px] text-gray-400">Không còn nhân viên để thêm</div>}
+              {candidates.map((s) => (
+                <label key={s.username} className="flex items-center gap-2 px-2 py-1.5 text-[13px] hover:bg-gray-50 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={picked.includes(s.username)}
+                    onChange={(e) => setPicked((p) => (e.target.checked ? [...p, s.username] : p.filter((x) => x !== s.username)))}
+                  />
+                  <span className="text-gray-800">{s.fullName}</span>
+                  <span className="text-gray-400 text-[11px]">{s.username} · {s.team}</span>
+                </label>
+              ))}
+            </div>
+            <div className="flex items-center gap-3 text-[13px]">
+              <span className="text-gray-600">Quyền:</span>
+              {(['VIEW', 'CHAT'] as const).map((p) => (
+                <label key={p} className="flex items-center gap-1 cursor-pointer">
+                  <input type="radio" checked={perm === p} onChange={() => setPerm(p)} /> {p === 'VIEW' ? 'Xem' : 'Chat'}
+                </label>
+              ))}
+              <button
+                type="button"
+                disabled={!picked.length}
+                onClick={() => {
+                  addSessionMembers(conversationId, picked, perm);
+                  onToast?.(`Đã thêm ${picked.length} nhân viên vào phiên`);
+                  setPicked([]);
+                }}
+                className="ml-auto h-8 px-3 rounded bg-vetc-green text-white font-bold text-[13px] disabled:opacity-40"
+              >
+                Thêm
+              </button>
+            </div>
+          </div>
+        ) : (
+          list.length > 0 && <div className="border-t px-4 py-2.5 text-[12px] text-gray-500">Chỉ chủ phiên và RSA_ADMIN được thêm / bỏ thành viên, đổi quyền.</div>
+        )}
+      </div>
+    </div>
+  );
 };

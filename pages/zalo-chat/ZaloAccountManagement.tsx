@@ -9,7 +9,7 @@ import {
   ChevronDown,
   CircleSlash,
   Info,
-  KeyRound,
+  QrCode,
   Loader2,
   Plus,
   RefreshCw,
@@ -43,7 +43,7 @@ import {
   type ZaloAccount,
   type ZaloAccountStatus,
 } from '../../data/zaloChatMockData';
-import { addAccount, lockAccount, nowDateTime, updateAccount, useZaloState } from '../../data/zaloChatStore';
+import { CURRENT_STAFF, addAccount, lockAccount, nowDateTime, updateAccount, useZaloState } from '../../data/zaloChatStore';
 
 export const ZaloStatusBadge: React.FC<{ status: ZaloAccountStatus }> = ({ status }) => {
   const style =
@@ -98,82 +98,150 @@ const Dialog: React.FC<{
 };
 
 /* ------------------------------------------------------------------ */
-/* Dialog cập nhật thông tin đăng nhập (thủ công)                      */
+/* Dialog đăng nhập bằng QR (zca-js loginQR)                           */
+/* Mock các sự kiện: QRCodeGenerated → QRCodeScanned → GotLoginInfo,   */
+/* QRCodeExpired (100 giây), QRCodeDeclined                            */
 /* ------------------------------------------------------------------ */
-const CredentialDialog: React.FC<{
+const QR_TTL = 100;
+type QrState = 'GENERATING' | 'GENERATED' | 'SCANNED' | 'EXPIRED' | 'DECLINED' | 'SUCCESS' | 'FAILED';
+
+/* Mã QR giả lập (prototype không có Zalo thật) */
+const FakeQr: React.FC<{ seed: number; dim?: boolean }> = ({ seed, dim }) => {
+  const n = 29;
+  const cells: React.ReactNode[] = [];
+  let x = seed * 9301 + 49297;
+  const rnd = () => {
+    x = (x * 9301 + 49297) % 233280;
+    return x / 233280;
+  };
+  const inFinder = (r: number, c: number) =>
+    (r < 8 && c < 8) || (r < 8 && c >= n - 8) || (r >= n - 8 && c < 8);
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < n; c++) {
+      if (inFinder(r, c)) continue;
+      if (rnd() > 0.52) cells.push(<rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} />);
+    }
+  const finder = (r: number, c: number) => (
+    <g key={`f${r}${c}`}>
+      <rect x={c} y={r} width={7} height={7} />
+      <rect x={c + 1} y={r + 1} width={5} height={5} fill="#fff" />
+      <rect x={c + 2} y={r + 2} width={3} height={3} />
+    </g>
+  );
+  return (
+    <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className={`w-52 h-52 transition ${dim ? 'opacity-10' : ''}`} shapeRendering="crispEdges">
+      <rect x={-2} y={-2} width={n + 4} height={n + 4} fill="#fff" />
+      <g fill="#111827">
+        {cells}
+        {finder(0, 0)}
+        {finder(0, n - 7)}
+        {finder(n - 7, 0)}
+      </g>
+    </svg>
+  );
+};
+
+const QrLoginDialog: React.FC<{
   account: ZaloAccount | null;
   onClose: () => void;
   onSaved: (message: string) => void;
 }> = ({ account, onClose, onSaved }) => {
-  const [cookie, setCookie] = useState('');
-  const [imei, setImei] = useState('');
-  const [userAgent, setUserAgent] = useState('');
-  const [showGuide, setShowGuide] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submitting, setSubmitting] = useState(false);
+  const { accounts } = useZaloState();
+  const [state, setState] = useState<QrState>('GENERATING');
+  const [seed, setSeed] = useState(1);
+  const [left, setLeft] = useState(QR_TTL);
+  const [error, setError] = useState('');
+  const [scanner, setScanner] = useState<{ name: string; color: string } | null>(null);
+
+  const generate = () => {
+    setState('GENERATING');
+    setError('');
+    setScanner(null);
+    window.setTimeout(() => {
+      setSeed((s) => s + 1);
+      setLeft(QR_TTL);
+      setState('GENERATED');
+    }, 700);
+  };
 
   useEffect(() => {
-    setCookie('');
-    setImei('');
-    setUserAgent('');
-    setErrors({});
-    setSubmitting(false);
-    setShowGuide(account?.status === 'NOT_CONFIGURED');
-  }, [account]);
+    if (account) generate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account?.id]);
+
+  // Đếm ngược mã QR; hết giờ → QRCodeExpired
+  useEffect(() => {
+    if (state !== 'GENERATED') return;
+    if (left <= 0) {
+      setState('EXPIRED');
+      return;
+    }
+    const t = window.setTimeout(() => setLeft((v) => v - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [state, left]);
+
+  // Thành công → tự đóng sau 2 giây
+  useEffect(() => {
+    if (state !== 'SUCCESS' || !account) return;
+    const t = window.setTimeout(() => {
+      onSaved(`Đã đăng nhập bằng QR và kết nối thành công tài khoản "${account.displayName}"`);
+      onClose();
+    }, 2000);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
 
   if (!account) return null;
 
-  const validate = () => {
-    const next: Record<string, string> = {};
-    if (!cookie.trim()) next.cookie = 'Nhập cookie đã xuất từ trình duyệt';
-    else {
-      try {
-        const parsed = JSON.parse(cookie);
-        if (!Array.isArray(parsed) && typeof parsed !== 'object') next.cookie = 'Cookie phải là JSON';
-      } catch {
-        next.cookie = 'Cookie không đúng định dạng JSON';
-      }
-    }
-    if (!imei.trim()) next.imei = 'Nhập imei (giá trị z_uuid)';
-    if (!userAgent.trim()) next.userAgent = 'Nhập userAgent của trình duyệt';
-    setErrors(next);
-    return Object.keys(next).length === 0;
+  /* ---- Giả lập thao tác trên điện thoại ---- */
+  const simulateScan = () => {
+    setScanner({ name: account.displayName, color: account.avatarColor });
+    setState('SCANNED');
+  };
+  const simulateWrongScan = () => {
+    const other = accounts.find((a) => a.id !== account.id && a.zaloUid);
+    setScanner({ name: other?.displayName ?? 'Zalo khác', color: other?.avatarColor ?? 'bg-gray-500' });
+    setError(
+      account.zaloUid
+        ? `Sai tài khoản Zalo. Hãy quét bằng tài khoản "${account.displayName}" (${account.phone}).`
+        : `Tài khoản Zalo này đã được thêm (${other?.displayName ?? 'tài khoản khác'}).`,
+    );
+    setState('FAILED');
+  };
+  const simulateConfirm = () => {
+    updateAccount(account.id, {
+      status: 'CONNECTED',
+      disconnectReason: undefined,
+      lastConnectedAt: nowDateTime(),
+      lastCredentialUpdateAt: nowDateTime(),
+      lastCredentialUpdateBy: CURRENT_STAFF,
+      zaloUid: account.zaloUid || `72039${Math.floor(1e13 + Math.random() * 9e13)}`,
+    });
+    setState('SUCCESS');
   };
 
-  const handleSubmit = () => {
-    if (!validate()) return;
-    setSubmitting(true);
-    window.setTimeout(() => {
-      updateAccount(account.id, {
-        status: 'CONNECTED',
-        disconnectReason: undefined,
-        lastConnectedAt: nowDateTime(),
-        lastCredentialUpdateAt: nowDateTime(),
-        lastCredentialUpdateBy: 'rsa_test1',
-        zaloUid: account.zaloUid || `72039${Math.floor(1e13 + Math.random() * 9e13)}`,
-      });
-      onSaved(`Đã cập nhật thông tin đăng nhập và kết nối thành công tài khoản "${account.displayName}"`);
-      onClose();
-    }, 1200);
-  };
-
-  const errorText = (key: string) =>
-    errors[key] ? <p className="mt-1 text-[12px] text-red-500">{errors[key]}</p> : null;
+  const mm = String(Math.floor(left / 60)).padStart(1, '0');
+  const ss = String(left % 60).padStart(2, '0');
+  const canRetry = state === 'EXPIRED' || state === 'DECLINED' || state === 'FAILED';
+  const demoBtn = 'px-2 py-1 rounded border border-dashed border-gray-300 text-[11px] text-gray-500 hover:border-gray-500 hover:text-gray-700';
 
   return (
     <Dialog
       open
-      title="Cập nhật thông tin đăng nhập Zalo"
-      onClose={submitting ? () => undefined : onClose}
+      width="max-w-xl"
+      title="Đăng nhập Zalo bằng mã QR"
+      onClose={onClose}
       footer={
         <>
-          <button type="button" onClick={onClose} disabled={submitting} className={`${outlineBtnClass} disabled:opacity-50`}>
-            <span>Hủy</span>
+          <button type="button" onClick={onClose} className={outlineBtnClass}>
+            <span>{state === 'SUCCESS' ? 'Đóng' : 'Hủy'}</span>
           </button>
-          <button type="button" onClick={handleSubmit} disabled={submitting} className={`${primaryBtnClass} disabled:opacity-60`}>
-            {submitting ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />}
-            <span>{submitting ? 'Đang kiểm tra kết nối...' : 'Lưu và kết nối'}</span>
-          </button>
+          {canRetry && (
+            <button type="button" onClick={generate} className={primaryBtnClass}>
+              <RefreshCw size={16} />
+              <span>Tạo mã mới</span>
+            </button>
+          )}
         </>
       }
     >
@@ -186,92 +254,119 @@ const CredentialDialog: React.FC<{
             <div className="font-bold text-sm text-gray-800">{account.displayName}</div>
             <div className="text-xs text-gray-500">{account.phone}</div>
           </div>
-          <ZaloStatusBadge status={account.status} />
+          <ZaloStatusBadge status={accounts.find((x) => x.id === account.id)?.status ?? account.status} />
         </div>
 
-        <div className="flex gap-2 p-3 rounded border border-amber-200 bg-amber-50 text-[12px] text-amber-800">
-          <ShieldAlert size={16} className="shrink-0 mt-0.5" />
-          <div>
-            Cookie, imei, userAgent có giá trị như mật khẩu. Sau khi lưu, hệ thống mã hoá và <b>không hiển thị lại</b>.
-            Không gửi các giá trị này qua chat hay email.
+        <div className="flex gap-5 items-start">
+          {/* Mã QR */}
+          <div className="shrink-0 flex flex-col items-center">
+            <div className="relative w-56 h-56 rounded-lg border-2 border-gray-200 flex items-center justify-center bg-white">
+              {state === 'GENERATING' ? (
+                <div className="flex flex-col items-center gap-2 text-gray-400 text-xs">
+                  <Loader2 size={28} className="animate-spin" />
+                  Đang tạo mã QR...
+                </div>
+              ) : (
+                <FakeQr seed={seed} dim={state !== 'GENERATED'} />
+              )}
+              {(state === 'SCANNED' || state === 'SUCCESS' || (state === 'FAILED' && scanner)) && scanner && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                  <div className={`w-14 h-14 rounded-full ${scanner.color} text-white flex items-center justify-center text-xl font-bold ring-4 ring-white`}>
+                    {scanner.name.charAt(0)}
+                  </div>
+                  {state === 'SUCCESS' && <CheckCircle2 size={26} className="text-green-600" />}
+                </div>
+              )}
+              {(state === 'EXPIRED' || state === 'DECLINED') && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-gray-600">
+                  <CircleSlash size={28} />
+                  <button type="button" onClick={generate} className="text-xs font-bold text-blue-600 hover:underline">
+                    Tạo mã mới
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="mt-2 h-4 text-[12px] text-gray-500">
+              {state === 'GENERATED' && (
+                <>
+                  Mã hết hạn sau <b className={left <= 15 ? 'text-red-600' : 'text-gray-700'}>{mm}:{ss}</b>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Hướng dẫn + trạng thái */}
+          <div className="min-w-0 flex-1 space-y-3">
+            <ol className="space-y-1.5 text-[13px] text-gray-700 list-decimal pl-4">
+              <li>
+                Mở app <b>Zalo</b> trên điện thoại giữ tài khoản <b>{account.phone}</b>
+              </li>
+              <li>
+                Bấm biểu tượng <b>quét QR</b> và quét mã bên cạnh
+              </li>
+              <li>
+                Bấm <b>Đăng nhập</b> trên điện thoại để xác nhận
+              </li>
+            </ol>
+
+            {state === 'SCANNED' && scanner && (
+              <div className="flex gap-2 p-2.5 rounded border border-blue-200 bg-blue-50 text-[12px] text-blue-800">
+                <Smartphone size={16} className="shrink-0 mt-0.5" />
+                <div>
+                  Đã quét bởi <b>{scanner.name}</b>. Xác nhận đăng nhập trên điện thoại.
+                </div>
+              </div>
+            )}
+            {state === 'EXPIRED' && (
+              <div className="p-2.5 rounded border border-gray-200 bg-gray-50 text-[12px] text-gray-700">Mã đã hết hạn. Tạo mã mới để quét lại.</div>
+            )}
+            {state === 'DECLINED' && (
+              <div className="p-2.5 rounded border border-amber-200 bg-amber-50 text-[12px] text-amber-800">
+                Đăng nhập đã bị từ chối trên điện thoại.
+              </div>
+            )}
+            {state === 'FAILED' && (
+              <div className="flex gap-2 p-2.5 rounded border border-red-200 bg-red-50 text-[12px] text-red-700">
+                <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+                <div>{error || 'Không đăng nhập được, thử lại.'}</div>
+              </div>
+            )}
+            {state === 'SUCCESS' && (
+              <div className="flex gap-2 p-2.5 rounded border border-green-200 bg-green-50 text-[12px] text-green-800">
+                <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+                <div>
+                  <b>Kết nối thành công.</b> Hệ thống lưu phiên đăng nhập và tự kết nối lại, chỉ cần quét lại khi phiên hết hạn.
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-2 p-2.5 rounded border border-amber-200 bg-amber-50 text-[12px] text-amber-800">
+              <ShieldAlert size={16} className="shrink-0 mt-0.5" />
+              <div>
+                Không mở Zalo Web của tài khoản này trên trình duyệt khác (sẽ làm mất kết nối). App Zalo trên điện thoại vẫn dùng bình thường.
+              </div>
+            </div>
           </div>
         </div>
 
-        <div className="border rounded">
-          <button
-            type="button"
-            onClick={() => setShowGuide((v) => !v)}
-            className="w-full flex items-center justify-between px-3 py-2 text-sm font-semibold text-blue-600 hover:bg-blue-50"
-          >
-            <span className="flex items-center gap-2">
-              <Info size={15} /> Hướng dẫn lấy thông tin đăng nhập
-            </span>
-            <ChevronDown size={14} className={`transition-transform ${showGuide ? 'rotate-180' : ''}`} />
-          </button>
-          {showGuide && (
-            <ol className="px-5 pb-3 pt-1 space-y-1.5 text-[12px] text-gray-700 list-decimal">
-              <li>Dùng một profile Chrome riêng, mở <b>chat.zalo.me</b> và quét QR bằng điện thoại giữ tài khoản {account.phone}.</li>
-              <li>
-                Mở DevTools (F12) → Console, chạy{' '}
-                <code className="px-1 bg-gray-100 rounded">localStorage.getItem('z_uuid')</code> để lấy <b>imei</b>.
-              </li>
-              <li>
-                Trong Console, chạy <code className="px-1 bg-gray-100 rounded">navigator.userAgent</code> để lấy <b>userAgent</b>.
-              </li>
-              <li>Dùng extension J2TEAM Cookies / Cookie-Editor, xuất cookie của chat.zalo.me dạng <b>JSON</b>.</li>
-              <li>
-                Dán 3 giá trị vào form bên dưới. Đóng tab Zalo Web, <b className="text-red-600">không bấm Đăng xuất</b>.
-              </li>
-            </ol>
-          )}
-        </div>
-
-        <div>
-          <label className={labelClass}>
-            Cookie (JSON) <span className="text-red-500">*</span>
-          </label>
-          <textarea
-            value={cookie}
-            onChange={(e) => {
-              setCookie(e.target.value);
-              setErrors((p) => ({ ...p, cookie: '' }));
-            }}
-            rows={5}
-            placeholder='[{"domain":".zalo.me","name":"zpw_sek","value":"..."}]'
-            className={`w-full border rounded px-3 py-2 text-xs font-mono outline-none focus:border-vetc-green ${errors.cookie ? 'border-red-400' : ''}`}
-          />
-          {errorText('cookie')}
-        </div>
-        <div>
-          <label className={labelClass}>
-            imei <span className="text-red-500">*</span>
-          </label>
-          <input
-            value={imei}
-            onChange={(e) => {
-              setImei(e.target.value);
-              setErrors((p) => ({ ...p, imei: '' }));
-            }}
-            placeholder="vd: 3f9c2a1b-7d4e-4c55-9a7e-1e2f3a4b5c6d-..."
-            className={`${inputClass} font-mono ${errors.imei ? 'border-red-400' : ''}`}
-          />
-          {errorText('imei')}
-        </div>
-        <div>
-          <label className={labelClass}>
-            userAgent <span className="text-red-500">*</span>
-          </label>
-          <input
-            value={userAgent}
-            onChange={(e) => {
-              setUserAgent(e.target.value);
-              setErrors((p) => ({ ...p, userAgent: '' }));
-            }}
-            placeholder="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ..."
-            className={`${inputClass} font-mono ${errors.userAgent ? 'border-red-400' : ''}`}
-          />
-          {errorText('userAgent')}
-        </div>
+        {/* Prototype: giả lập thao tác trên điện thoại */}
+        {(state === 'GENERATED' || state === 'SCANNED') && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-dashed">
+            <span className="text-[11px] font-bold uppercase text-gray-400 mr-1">Demo điện thoại:</span>
+            {state === 'GENERATED' ? (
+              <>
+                <button type="button" className={demoBtn} onClick={simulateScan}>Quét mã</button>
+                <button type="button" className={demoBtn} onClick={simulateWrongScan}>Quét bằng Zalo khác</button>
+                <button type="button" className={demoBtn} onClick={() => setState('EXPIRED')}>Hết hạn ngay</button>
+              </>
+            ) : (
+              <>
+                <button type="button" className={demoBtn} onClick={simulateConfirm}>Bấm Đăng nhập</button>
+                <button type="button" className={demoBtn} onClick={() => setState('DECLINED')}>Từ chối</button>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </Dialog>
   );
@@ -376,15 +471,16 @@ const AssignDialog: React.FC<{
 /* ------------------------------------------------------------------ */
 /* Dialog thêm tài khoản                                               */
 /* ------------------------------------------------------------------ */
-const CreateAccountDialog: React.FC<{ open: boolean; onClose: () => void; onSaved: (message: string) => void }> = ({
+const CreateAccountDialog: React.FC<{ open: boolean; onClose: () => void; onCreated: (account: ZaloAccount) => void }> = ({
   open,
   onClose,
-  onSaved,
+  onCreated,
 }) => {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  const { accounts } = useZaloState();
 
   useEffect(() => {
     if (open) {
@@ -400,7 +496,11 @@ const CreateAccountDialog: React.FC<{ open: boolean; onClose: () => void; onSave
       setError('Nhập tên hiển thị và số điện thoại hợp lệ (10 số, bắt đầu bằng 0)');
       return;
     }
-    addAccount({
+    if (accounts.some((a) => a.phone === phone.trim())) {
+      setError('Số điện thoại đã có trong danh sách tài khoản Zalo');
+      return;
+    }
+    const account: ZaloAccount = {
       id: `za-${Date.now()}`,
       displayName: name.trim(),
       phone: phone.trim(),
@@ -412,9 +512,10 @@ const CreateAccountDialog: React.FC<{ open: boolean; onClose: () => void; onSave
       lastCredentialUpdateBy: '',
       assignedStaff: [],
       note: note.trim(),
-    });
-    onSaved(`Đã thêm tài khoản "${name.trim()}". Cập nhật thông tin đăng nhập để kết nối.`);
+    };
+    addAccount(account);
     onClose();
+    onCreated(account);
   };
 
   return (
@@ -429,8 +530,7 @@ const CreateAccountDialog: React.FC<{ open: boolean; onClose: () => void; onSave
             <span>Hủy</span>
           </button>
           <button type="button" onClick={submit} className={primaryBtnClass}>
-            <Plus size={16} />
-            <span>Thêm mới</span>
+            <span>Tiếp tục: Quét QR đăng nhập</span>
           </button>
         </>
       }
@@ -630,11 +730,11 @@ const ZaloAccountManagement: React.FC = () => {
           <AlertTriangle size={15} className="shrink-0" />
           <span className="flex-1">
             <b>{disconnected.map((a) => a.displayName).join(', ')}</b> đang mất kết nối — tin nhắn khách gửi đến sẽ không vào hệ
-            thống cho đến khi cập nhật lại đăng nhập.
+            thống cho đến khi quét QR đăng nhập lại.
           </span>
           {disconnected.length === 1 && (
             <button type="button" onClick={() => setCredentialTarget(disconnected[0])} className="shrink-0 text-xs font-bold underline hover:no-underline">
-              Cập nhật đăng nhập
+              Quét QR đăng nhập lại
             </button>
           )}
         </div>
@@ -720,8 +820,8 @@ const ZaloAccountManagement: React.FC = () => {
                     <td className="px-3 py-2 text-center border-r text-gray-600">{(currentPage - 1) * pageSize + index + 1}</td>
                     <td className="px-3 py-2 border-r">
                       <div className="flex items-center justify-center gap-2 text-blue-500">
-                        <button type="button" title="Cập nhật thông tin đăng nhập" className="hover:text-blue-700" onClick={() => setCredentialTarget(a)}>
-                          <KeyRound size={15} />
+                        <button type="button" title="Đăng nhập lại bằng QR" className="hover:text-blue-700" onClick={() => setCredentialTarget(a)}>
+                          <QrCode size={15} />
                         </button>
                         <button type="button" title="Phân bổ nhân viên" className="hover:text-blue-700" onClick={() => setAssignTarget(a)}>
                           <UserPlus size={15} />
@@ -941,7 +1041,7 @@ const ZaloAccountManagement: React.FC = () => {
         </div>
       )}
 
-      <CredentialDialog
+      <QrLoginDialog
         account={credentialTarget}
         onClose={() => setCredentialTarget(null)}
         onSaved={(text) => setNotice({ type: 'success', text })}
@@ -954,7 +1054,7 @@ const ZaloAccountManagement: React.FC = () => {
       <CreateAccountDialog
         open={creating}
         onClose={() => setCreating(false)}
-        onSaved={(text) => setNotice({ type: 'success', text })}
+        onCreated={(account) => setCredentialTarget(account)}
       />
     </div>
   );
