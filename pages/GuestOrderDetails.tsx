@@ -94,6 +94,14 @@ import ShareLocationWebviewModal from '../shared/ShareLocationWebviewModal';
 import DetailedRatingCard from '../shared/DetailedRatingCard';
 import RatingHistoryModal from '../shared/RatingHistoryModal';
 import VehicleInfoLookupModal from '../shared/VehicleInfoLookupModal';
+import SearchableCombobox from '../shared/SearchableCombobox';
+import {
+  changeVehicleBrand,
+  changeVehicleLine,
+  getVehicleLines,
+  VEHICLE_BRANDS,
+  VehicleFields,
+} from '../shared/vehicleMaster';
 import { VehicleRescuePackage, VehicleSearchResult } from '../shared/VehiclePlateSearchModal';
 import PriorityCustomerBadge from '../shared/PriorityCustomerBadge';
 import { OrderWarningBadge, FloodWarningBadge, CustomerUpdatedBadge, CustomerUpdateStatusBadge } from '../shared/OrderAlertBadges';
@@ -1697,6 +1705,21 @@ const GuestOrderDetails: React.FC<{
   const [vehicleLookupQuery, setVehicleLookupQuery] = useState('');
   const [sceneImages, setSceneImages] = useState<string[]>([]);
 
+  const vehicleFields: VehicleFields = {
+    brand: vehicleBrand,
+    line: vehicleModel,
+    payload: vehicleLoadTons,
+    seats: vehicleSeats,
+    vehicleType,
+  };
+  const applyVehicleFields = (next: VehicleFields) => {
+    setVehicleBrand(next.brand);
+    setVehicleModel(next.line);
+    setVehicleLoadTons(next.payload);
+    setVehicleSeats(next.seats);
+    setVehicleType(next.vehicleType);
+  };
+
   const openVehicleLookup = (mode: 'plate' | 'vin') => {
     setVehicleLookupMode(mode);
     setVehicleLookupQuery(mode === 'plate' ? vehiclePlate : vehicleVin);
@@ -3144,17 +3167,24 @@ const GuestOrderDetails: React.FC<{
                   </div>
                   <div>
                     <Label>Hãng xe</Label>
-                    <Input
+                    <SearchableCombobox
+                      ariaLabel="Hãng xe"
                       value={vehicleBrand}
-                      onChange={setVehicleBrand}
+                      options={VEHICLE_BRANDS}
+                      onCommit={(brand) => applyVehicleFields(changeVehicleBrand(vehicleFields, brand))}
+                      placeholder="Chọn hãng xe"
                       readOnly={!isEditing}
                     />
                   </div>
                   <div>
                     <Label>Dòng xe</Label>
-                    <Input
+                    <SearchableCombobox
+                      ariaLabel="Dòng xe"
                       value={vehicleModel}
-                      onChange={setVehicleModel}
+                      options={getVehicleLines(vehicleBrand)}
+                      onCommit={(line) => applyVehicleFields(changeVehicleLine(vehicleFields, line))}
+                      placeholder="Chọn dòng xe"
+                      emptyText={vehicleBrand ? undefined : 'Chọn hãng xe trước'}
                       readOnly={!isEditing}
                     />
                   </div>

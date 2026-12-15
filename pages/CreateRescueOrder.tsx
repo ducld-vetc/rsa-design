@@ -1,6 +1,5 @@
 import React, {useEffect, useState} from 'react';
 import {
-  Building2,
   Calendar,
   ChevronRight,
   Copy,
@@ -10,7 +9,6 @@ import {
   Loader2,
   MapPin,
   Search,
-  Truck,
   User,
   UserCheck,
   UserX,
@@ -39,6 +37,14 @@ import {
   VehicleSearchResult,
 } from '../shared/VehiclePlateSearchModal';
 import WorkshopSelect from '../shared/WorkshopSelect';
+import SearchableCombobox from '../shared/SearchableCombobox';
+import {
+  changeVehicleBrand,
+  changeVehicleLine,
+  getVehicleLines,
+  VEHICLE_BRANDS,
+  VehicleFields,
+} from '../shared/vehicleMaster';
 
 interface CreateRescueOrderProps {
   data: FormData;
@@ -113,6 +119,23 @@ const CreateRescueOrder: React.FC<CreateRescueOrderProps> = ({ data, onNext, onU
   const [vehicleLookupQuery, setVehicleLookupQuery] = useState('');
   const [vehicleType, setVehicleType] = useState('Xe chở người');
   const [sceneImages, setSceneImages] = useState<string[]>([]);
+
+  const vehicleFields: VehicleFields = {
+    brand: data.customer.vehicleBrand,
+    line: data.customer.vehicleLine,
+    payload: data.customer.payload,
+    seats: data.customer.seats,
+    vehicleType,
+  };
+  const applyVehicleFields = (next: VehicleFields) => {
+    onUpdateCustomer({
+      vehicleBrand: next.brand,
+      vehicleLine: next.line,
+      payload: next.payload,
+      seats: next.seats,
+    });
+    setVehicleType(next.vehicleType);
+  };
 
   const openVehicleLookup = (mode: 'plate' | 'vin') => {
     const q = mode === 'plate' ? searchPlate : data.customer.vin;
@@ -522,16 +545,23 @@ const CreateRescueOrder: React.FC<CreateRescueOrderProps> = ({ data, onNext, onU
                     </div>
                   </Field>
                   <Field label="Hãng xe">
-                    <div className="relative min-w-0">
-                      <input value={data.customer.vehicleBrand} onChange={(e) => onUpdateCustomer({ vehicleBrand: e.target.value })} className="w-full border rounded px-3 py-1.5 pr-7 text-xs font-bold bg-gray-50" placeholder="TOYOTA" />
-                      <Building2 size={12} className="absolute right-2 top-2 text-gray-300" />
-                    </div>
+                    <SearchableCombobox
+                      ariaLabel="Hãng xe"
+                      value={data.customer.vehicleBrand}
+                      options={VEHICLE_BRANDS}
+                      onCommit={(brand) => applyVehicleFields(changeVehicleBrand(vehicleFields, brand))}
+                      placeholder="Chọn hãng xe"
+                    />
                   </Field>
                   <Field label="Dòng xe">
-                    <div className="relative min-w-0">
-                      <input value={data.customer.vehicleLine} onChange={(e) => onUpdateCustomer({ vehicleLine: e.target.value })} className="w-full border rounded px-3 py-1.5 pr-7 text-xs font-bold bg-gray-50" placeholder="Corolla Cross" />
-                      <Truck size={12} className="absolute right-2 top-2 text-gray-300" />
-                    </div>
+                    <SearchableCombobox
+                      ariaLabel="Dòng xe"
+                      value={data.customer.vehicleLine}
+                      options={getVehicleLines(data.customer.vehicleBrand)}
+                      onCommit={(line) => applyVehicleFields(changeVehicleLine(vehicleFields, line))}
+                      placeholder="Chọn dòng xe"
+                      emptyText={data.customer.vehicleBrand ? undefined : 'Chọn hãng xe trước'}
+                    />
                   </Field>
                   <Field label="Trọng tải">
                     <div className="relative min-w-0">

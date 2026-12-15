@@ -1,5 +1,13 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import { useNavigate } from 'react-router-dom';
+import SearchableCombobox from '../shared/SearchableCombobox';
+import {
+  changeVehicleBrand,
+  changeVehicleLine,
+  getVehicleLines,
+  VEHICLE_BRANDS,
+  VehicleFields,
+} from '../shared/vehicleMaster';
 import {AnimatePresence, motion} from 'framer-motion';
 import {
   Activity,
@@ -327,6 +335,13 @@ const StationCreateOrder: React.FC = () => {
   const [selectedPackage, setSelectedPackage] = useState('Không có');
   const [isPackageModalOpen, setIsPackageModalOpen] = useState(false);
   const isEditing = true;
+  const [vehicle, setVehicle] = useState<VehicleFields>({
+    brand: 'Toyota',
+    line: 'Sedan',
+    payload: '1',
+    seats: '5',
+    vehicleType: 'Xe chở người',
+  });
   const [selectedDriverId, setSelectedDriverId] = useState('D1');
   const [driverPhone, setDriverPhone] = useState('0911222333');
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
@@ -703,28 +718,56 @@ const StationCreateOrder: React.FC = () => {
                 </div>
                 <div>
                   <Label>Hãng xe</Label>
-                  <Input defaultValue="Toyota" readOnly={!isEditing} />
+                  <SearchableCombobox
+                    ariaLabel="Hãng xe"
+                    value={vehicle.brand}
+                    options={VEHICLE_BRANDS}
+                    onCommit={(brand) => setVehicle((prev) => changeVehicleBrand(prev, brand))}
+                    placeholder="Chọn hãng xe"
+                    readOnly={!isEditing}
+                  />
                 </div>
                 <div>
                   <Label>Dòng xe</Label>
-                  <Input defaultValue="Sedan" readOnly={!isEditing} />
+                  <SearchableCombobox
+                    ariaLabel="Dòng xe"
+                    value={vehicle.line}
+                    options={getVehicleLines(vehicle.brand)}
+                    onCommit={(line) => setVehicle((prev) => changeVehicleLine(prev, line))}
+                    placeholder="Chọn dòng xe"
+                    emptyText={vehicle.brand ? undefined : 'Chọn hãng xe trước'}
+                    readOnly={!isEditing}
+                  />
                 </div>
 
                 <div>
                   <Label>Trọng tải</Label>
                   <div className="flex items-center space-x-2">
-                    <Input defaultValue="1" readOnly={!isEditing} />
+                    <Input value={vehicle.payload} onChange={(payload) => setVehicle((prev) => ({ ...prev, payload }))} readOnly={!isEditing} />
                     <span className="text-[10px] text-gray-400 font-bold uppercase">tấn</span>
                   </div>
                 </div>
                 <div>
                   <Label>Số chỗ</Label>
                   <div className="flex items-center space-x-2">
-                    <Input defaultValue="5" readOnly={!isEditing} />
+                    <Input value={vehicle.seats} onChange={(seats) => setVehicle((prev) => ({ ...prev, seats }))} readOnly={!isEditing} />
                     <span className="text-[10px] text-gray-400 font-bold uppercase">chỗ</span>
                   </div>
                 </div>
-                <div className="lg:col-span-2">
+                <div>
+                  <Label>Loại xe</Label>
+                  <select
+                    aria-label="Loại xe"
+                    disabled={!isEditing}
+                    value={vehicle.vehicleType}
+                    onChange={(e) => setVehicle((prev) => ({ ...prev, vehicleType: e.target.value }))}
+                    className={`w-full border rounded px-3 py-1.5 text-xs outline-none focus:border-vetc-green font-bold text-gray-700 ${!isEditing ? 'bg-gray-50 cursor-not-allowed' : 'bg-white'}`}
+                  >
+                    <option value="Xe chở hàng">Xe chở hàng</option>
+                    <option value="Xe chở người">Xe chở người</option>
+                  </select>
+                </div>
+                <div>
                   {/*<div>*/}
                   {/*  <Label>Gói dịch vụ</Label>*/}
                   {/*  <div className="flex-1 flex items-center space-x-2">*/}

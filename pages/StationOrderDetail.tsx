@@ -1,5 +1,13 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import { useLocation } from 'react-router-dom';
+import SearchableCombobox from '../shared/SearchableCombobox';
+import {
+  changeVehicleBrand,
+  changeVehicleLine,
+  getVehicleLines,
+  VEHICLE_BRANDS,
+  VehicleFields,
+} from '../shared/vehicleMaster';
 import {AnimatePresence, motion} from 'framer-motion';
 import {
   Activity,
@@ -347,6 +355,13 @@ const StationOrderDetail: React.FC = () => {
   const [selectedPackage, setSelectedPackage] = useState(orderData?.vehicle?.package || 'Không có');
   const [isPackageModalOpen, setIsPackageModalOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [vehicle, setVehicle] = useState<VehicleFields>({
+    brand: orderData?.vehicle?.brand || 'Toyota',
+    line: orderData?.vehicle?.model || 'Sedan',
+    payload: orderData?.vehicle?.weight || '1',
+    seats: orderData?.vehicle?.seats || '5',
+    vehicleType: 'Xe chở người',
+  });
   const [selectedDriverId, setSelectedDriverId] = useState(orderData?.coordination?.driverId || 'D1');
   const [driverPhone, setDriverPhone] = useState(orderData?.coordination?.driverPhone || '0911222333');
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
@@ -812,26 +827,54 @@ const StationOrderDetail: React.FC = () => {
                 </div>
                 <div>
                   <Label>Hãng xe</Label>
-                  <Input defaultValue={orderData?.vehicle?.brand || "Toyota"} readOnly={!isEditing} />
+                  <SearchableCombobox
+                    ariaLabel="Hãng xe"
+                    value={vehicle.brand}
+                    options={VEHICLE_BRANDS}
+                    onCommit={(brand) => setVehicle((prev) => changeVehicleBrand(prev, brand))}
+                    placeholder="Chọn hãng xe"
+                    readOnly={!isEditing}
+                  />
                 </div>
                 <div>
                   <Label>Dòng xe</Label>
-                  <Input defaultValue={orderData?.vehicle?.model || "Sedan"} readOnly={!isEditing} />
+                  <SearchableCombobox
+                    ariaLabel="Dòng xe"
+                    value={vehicle.line}
+                    options={getVehicleLines(vehicle.brand)}
+                    onCommit={(line) => setVehicle((prev) => changeVehicleLine(prev, line))}
+                    placeholder="Chọn dòng xe"
+                    emptyText={vehicle.brand ? undefined : 'Chọn hãng xe trước'}
+                    readOnly={!isEditing}
+                  />
                 </div>
 
                 <div>
                   <Label>Trọng tải</Label>
                   <div className="flex items-center space-x-2">
-                    <Input defaultValue={orderData?.vehicle?.weight || "1"} readOnly={!isEditing} />
+                    <Input value={vehicle.payload} onChange={(payload) => setVehicle((prev) => ({ ...prev, payload }))} readOnly={!isEditing} />
                     <span className="text-[10px] text-gray-400 font-bold uppercase">tấn</span>
                   </div>
                 </div>
                 <div>
                   <Label>Số chỗ</Label>
                   <div className="flex items-center space-x-2">
-                    <Input defaultValue={orderData?.vehicle?.seats || "5"} readOnly={!isEditing} />
+                    <Input value={vehicle.seats} onChange={(seats) => setVehicle((prev) => ({ ...prev, seats }))} readOnly={!isEditing} />
                     <span className="text-[10px] text-gray-400 font-bold uppercase">chỗ</span>
                   </div>
+                </div>
+                <div>
+                  <Label>Loại xe</Label>
+                  <select
+                    aria-label="Loại xe"
+                    disabled={!isEditing}
+                    value={vehicle.vehicleType}
+                    onChange={(e) => setVehicle((prev) => ({ ...prev, vehicleType: e.target.value }))}
+                    className={`w-full border rounded px-3 py-1.5 text-xs outline-none focus:border-vetc-green font-bold text-gray-700 ${!isEditing ? 'bg-gray-50 cursor-not-allowed' : 'bg-white'}`}
+                  >
+                    <option value="Xe chở hàng">Xe chở hàng</option>
+                    <option value="Xe chở người">Xe chở người</option>
+                  </select>
                 </div>
 
                 <div className="lg:col-span-2">
