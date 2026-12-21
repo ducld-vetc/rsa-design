@@ -43,6 +43,8 @@ export type ZaloAccount = {
   /** Số phiên cứu hộ đã tự chuyển sang tài khoản khác khi bị khóa */
   movedSessions?: number;
   assignedStaff: string[];
+  /** Nhóm nhân viên ưu tiên khi phân bổ tự động (theo khu vực khách của tài khoản) */
+  preferredTeams?: string[];
   note: string;
 };
 
@@ -58,6 +60,7 @@ export const INITIAL_ZALO_ACCOUNTS: ZaloAccount[] = [
     lastCredentialUpdateAt: '01/12/2026 09:12',
     lastCredentialUpdateBy: 'admin_rsa',
     assignedStaff: ['rsa_test1', 'hieund2', 'osa_hn01'],
+    preferredTeams: ['CSKH miền Bắc', 'OSA Hà Nội'],
     note: 'Số hotline Zalo cho khách khu vực phía Bắc',
   },
   {
@@ -72,6 +75,7 @@ export const INITIAL_ZALO_ACCOUNTS: ZaloAccount[] = [
     lastCredentialUpdateBy: 'admin_rsa',
     disconnectReason: 'Phiên đăng nhập bị đăng xuất (cookie hết hiệu lực)',
     assignedStaff: ['lantt', 'minhpq', 'rsa_test1'],
+    preferredTeams: ['CSKH miền Nam'],
     note: 'Số hotline Zalo cho khách khu vực phía Nam',
   },
   {
@@ -98,6 +102,7 @@ export const INITIAL_ZALO_ACCOUNTS: ZaloAccount[] = [
     lastCredentialUpdateAt: '05/12/2026 10:05',
     lastCredentialUpdateBy: 'admin_rsa',
     assignedStaff: ['rsa_test1', 'hieund2', 'osa_hn01'],
+    preferredTeams: ['CSKH miền Bắc', 'OSA Hà Nội'],
     note: 'Tài khoản dự phòng miền Bắc (nhận hội thoại khi tài khoản chính bị khóa)',
   },
 ];

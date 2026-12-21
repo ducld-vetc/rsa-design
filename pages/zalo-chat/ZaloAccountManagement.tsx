@@ -19,6 +19,7 @@ import {
   Trash2,
   UserPlus,
   Users,
+  Wand2,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -43,7 +44,16 @@ import {
   type ZaloAccount,
   type ZaloAccountStatus,
 } from '../../data/zaloChatMockData';
-import { CURRENT_STAFF, addAccount, lockAccount, nowDateTime, updateAccount, useZaloState } from '../../data/zaloChatStore';
+import {
+  CURRENT_STAFF,
+  activeSessionOf,
+  addAccount,
+  lockAccount,
+  nowDateTime,
+  updateAccount,
+  useZaloState,
+} from '../../data/zaloChatStore';
+import { DEFAULT_AUTO_ASSIGN, planAutoAssign, type AutoAssignMode, type AutoAssignOptions } from '../../data/zaloAutoAssign';
 
 export const ZaloStatusBadge: React.FC<{ status: ZaloAccountStatus }> = ({ status }) => {
   const style =
@@ -65,6 +75,19 @@ export const ZaloStatusBadge: React.FC<{ status: ZaloAccountStatus }> = ({ statu
 };
 
 const staffName = (username: string) => ZALO_STAFF.find((s) => s.username === username)?.fullName ?? username;
+
+/** Tải mỗi tài khoản = số hội thoại đang có phiên mở */
+const useAccountLoads = () => {
+  const { accounts, conversations, sessions } = useZaloState();
+  return useMemo(
+    () =>
+      accounts.map((a) => ({
+        accountId: a.id,
+        activeConversations: conversations.filter((c) => c.accountId === a.id && activeSessionOf(c.id, sessions)).length,
+      })),
+    [accounts, conversations, sessions],
+  );
+};
 
 /* ------------------------------------------------------------------ */
 /* Dialog khung chung (rộng hơn AdminDialog)                           */
@@ -382,10 +405,14 @@ const AssignDialog: React.FC<{
 }> = ({ account, onClose, onSaved }) => {
   const [selected, setSelected] = useState<string[]>([]);
   const [keyword, setKeyword] = useState('');
+  const [auto, setAuto] = useState<{ load: number; target: number; shortage: number; reasons: Record<string, string> } | null>(null);
+  const { accounts } = useZaloState();
+  const loads = useAccountLoads();
 
   useEffect(() => {
     setSelected(account?.assignedStaff ?? []);
     setKeyword('');
+    setAuto(null);
   }, [account]);
 
   if (!account) return null;
@@ -397,6 +424,12 @@ const AssignDialog: React.FC<{
 
   const toggle = (username: string) =>
     setSelected((prev) => (prev.includes(username) ? prev.filter((u) => u !== username) : [...prev, username]));
+
+  const autoPick = () => {
+    const [row] = planAutoAssign(accounts, loads, DEFAULT_AUTO_ASSIGN, ZALO_STAFF, { accountId: account.id, selected });
+    setSelected(row.after);
+    setAuto({ load: row.load, target: row.target, shortage: row.shortage, reasons: row.reasons });
+  };
 
   return (
     <Dialog
@@ -428,6 +461,29 @@ const AssignDialog: React.FC<{
         <p className="text-[12px] text-gray-500">
           Nhân viên được phân bổ sẽ xem và trả lời được các hội thoại của tài khoản <b>{account.displayName}</b>.
         </p>
+        <div className="flex items-start gap-3 rounded border border-blue-100 bg-blue-50/60 px-3 py-2">
+          <div className="flex-1 text-[12px] text-gray-600">
+            {auto ? (
+              <>
+                Tải hiện tại <b>{auto.load}</b> hội thoại đang mở → cần <b>{auto.target}</b> nhân viên.{' '}
+                {Object.keys(auto.reasons).length
+                  ? `Đã tự chọn thêm ${Object.keys(auto.reasons).length} người, bạn vẫn có thể chỉnh trước khi lưu.`
+                  : 'Đã đủ nhân viên, không cần bổ sung.'}
+                {auto.shortage > 0 && (
+                  <span className="block text-red-600 mt-0.5">
+                    Thiếu {auto.shortage} nhân viên: mọi nhân viên còn lại đã phụ trách tối đa {DEFAULT_AUTO_ASSIGN.maxAccountsPerStaff} tài khoản.
+                  </span>
+                )}
+              </>
+            ) : (
+              <>Không muốn tự chọn? Hệ thống sẽ chọn theo tải hội thoại, nhóm phụ trách và số tài khoản mỗi người đang giữ.</>
+            )}
+          </div>
+          <button type="button" onClick={autoPick} className={`${compactOutline} !h-[30px]`}>
+            <Wand2 size={14} />
+            <span>Phân bổ tự động</span>
+          </button>
+        </div>
         <div className="relative">
           <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
@@ -452,10 +508,15 @@ const AssignDialog: React.FC<{
                       onChange={() => toggle(s.username)}
                       className="accent-[#00A859] w-4 h-4"
                     />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="text-sm text-gray-800">{s.fullName}</div>
                       <div className="text-[11px] text-gray-400">{s.username}</div>
                     </div>
+                    {auto?.reasons[s.username] && selected.includes(s.username) && (
+                      <span className="shrink-0 max-w-[55%] rounded bg-green-50 border border-green-200 px-1.5 py-0.5 text-[10px] text-green-700">
+                        Tự động · {auto.reasons[s.username]}
+                      </span>
+                    )}
                   </label>
                 ))}
               </div>
@@ -624,6 +685,160 @@ const exportCsv = (rows: ZaloAccount[]) => {
   URL.revokeObjectURL(url);
 };
 
+/* ------------------------------------------------------------------ */
+/* Dialog phân bổ tự động cho toàn bộ tài khoản                        */
+/* ------------------------------------------------------------------ */
+const AutoAssignDialog: React.FC<{ open: boolean; onClose: () => void; onSaved: (message: string) => void }> = ({
+  open,
+  onClose,
+  onSaved,
+}) => {
+  const { accounts } = useZaloState();
+  const loads = useAccountLoads();
+  const [opts, setOpts] = useState<AutoAssignOptions>(DEFAULT_AUTO_ASSIGN);
+
+  useEffect(() => {
+    if (open) setOpts(DEFAULT_AUTO_ASSIGN);
+  }, [open]);
+
+  const rows = useMemo(() => planAutoAssign(accounts, loads, opts), [accounts, loads, opts]);
+  if (!open) return null;
+
+  const changed = rows.filter((r) => r.added.length || r.removed.length);
+  const num = (key: 'minPerAccount' | 'maxAccountsPerStaff' | 'convPerStaff', label: string, hint: string) => (
+    <label className="block">
+      <span className={labelClass}>{label}</span>
+      <input
+        type="number"
+        min={1}
+        max={20}
+        value={opts[key]}
+        onChange={(e) => setOpts((o) => ({ ...o, [key]: Math.max(1, Math.min(20, Number(e.target.value) || 1)) }))}
+        className={inputClass}
+      />
+      <span className="text-[11px] text-gray-400">{hint}</span>
+    </label>
+  );
+  const modeOption = (mode: AutoAssignMode, title: string, desc: string) => (
+    <label
+      className={`flex-1 cursor-pointer rounded border px-3 py-2 ${opts.mode === mode ? 'border-vetc-green bg-green-50/60' : 'border-gray-200'}`}
+    >
+      <div className="flex items-center gap-2 text-sm font-bold text-gray-800">
+        <input type="radio" checked={opts.mode === mode} onChange={() => setOpts((o) => ({ ...o, mode }))} className="accent-[#00A859]" />
+        {title}
+      </div>
+      <div className="text-[11px] text-gray-500 mt-0.5 pl-5">{desc}</div>
+    </label>
+  );
+  const person = (u: string, cls: string) => (
+    <span key={u} className={`inline-block rounded px-1.5 py-0.5 mr-1 mb-1 text-[11px] ${cls}`}>
+      {staffName(u)}
+    </span>
+  );
+
+  return (
+    <Dialog
+      open
+      width="max-w-4xl"
+      title="Phân bổ tự động"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={outlineBtnClass}>
+            <span>Hủy</span>
+          </button>
+          <button
+            type="button"
+            disabled={!changed.length}
+            onClick={() => {
+              changed.forEach((r) => updateAccount(r.accountId, { assignedStaff: r.after }));
+              const added = changed.reduce((n, r) => n + r.added.length, 0);
+              const removed = changed.reduce((n, r) => n + r.removed.length, 0);
+              onSaved(`Đã phân bổ tự động ${changed.length} tài khoản: thêm ${added}, gỡ ${removed} lượt nhân viên`);
+              onClose();
+            }}
+            className={`${primaryBtnClass} disabled:opacity-40 disabled:cursor-not-allowed`}
+          >
+            <Wand2 size={16} />
+            <span>Áp dụng</span>
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="flex gap-3">
+          {modeOption('FILL', 'Bổ sung', 'Giữ nhân viên đang phân bổ, chỉ thêm người cho tài khoản còn thiếu.')}
+          {modeOption('REBALANCE', 'Phân bổ lại từ đầu', 'Xóa phân bổ cũ và chia lại cân bằng. Phiên đang mở không bị ảnh hưởng.')}
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          {num('minPerAccount', 'Tối thiểu NV / tài khoản', 'Để luôn có người trực khi 1 người vắng')}
+          {num('convPerStaff', 'Hội thoại mở / NV', 'Tài khoản đông hơn sẽ được thêm người')}
+          {num('maxAccountsPerStaff', 'Tối đa tài khoản / NV', 'Tránh 1 người ôm quá nhiều tài khoản')}
+        </div>
+        <div className="border rounded overflow-hidden">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-gray-50 text-gray-600 border-b">
+                <th className="px-3 py-2 text-left font-bold">Tài khoản Zalo</th>
+                <th className="px-3 py-2 text-center font-bold w-24">Hội thoại mở</th>
+                <th className="px-3 py-2 text-center font-bold w-20">Cần NV</th>
+                <th className="px-3 py-2 text-left font-bold">Hiện tại</th>
+                <th className="px-3 py-2 text-left font-bold">Sau phân bổ</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {rows.map((r) => {
+                const a = accounts.find((x) => x.id === r.accountId)!;
+                return (
+                  <tr key={r.accountId} className="align-top">
+                    <td className="px-3 py-2">
+                      <div className="font-bold text-blue-600">{a.displayName}</div>
+                      <div className="mt-0.5">
+                        <ZaloStatusBadge status={a.status} />
+                      </div>
+                    </td>
+                    <td className="px-3 py-2 text-center">{r.skipped ? '—' : r.load}</td>
+                    <td className="px-3 py-2 text-center">{r.skipped ? '—' : r.target}</td>
+                    <td className="px-3 py-2">
+                      {r.before.length ? r.before.map((u) => person(u, r.removed.includes(u) ? 'bg-red-50 text-red-600 line-through' : 'bg-gray-100 text-gray-700')) : <span className="text-gray-400">Chưa phân bổ</span>}
+                    </td>
+                    <td className="px-3 py-2">
+                      {r.skipped ? (
+                        <span className="text-gray-400 italic">{r.skipped}</span>
+                      ) : (
+                        <>
+                          {r.after.map((u) =>
+                            r.added.includes(u) ? (
+                              <span key={u} title={r.reasons[u]} className="inline-block rounded px-1.5 py-0.5 mr-1 mb-1 text-[11px] bg-green-50 text-green-700 border border-green-200">
+                                + {staffName(u)}
+                              </span>
+                            ) : (
+                              person(u, 'bg-gray-100 text-gray-700')
+                            ),
+                          )}
+                          {r.added.map((u) => (
+                            <div key={u} className="text-[10px] text-gray-400">
+                              {staffName(u)}: {r.reasons[u]}
+                            </div>
+                          ))}
+                          {r.shortage > 0 && <div className="text-[11px] text-red-600 mt-0.5">Thiếu {r.shortage} nhân viên</div>}
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="text-[12px] text-gray-500">
+          {changed.length ? `${changed.length} tài khoản sẽ thay đổi. Kiểm tra rồi bấm Áp dụng.` : 'Phân bổ hiện tại đã đạt yêu cầu, không có thay đổi.'}
+        </div>
+      </div>
+    </Dialog>
+  );
+};
+
 const ZaloAccountManagement: React.FC = () => {
   const { accounts } = useZaloState();
   /* Tìm nhanh: chọn trường + nhập giá trị, bấm Tìm kiếm / Enter mới áp dụng */
@@ -638,6 +853,7 @@ const ZaloAccountManagement: React.FC = () => {
   const [pageSize, setPageSize] = useState<number>(10);
   const [credentialTarget, setCredentialTarget] = useState<ZaloAccount | null>(null);
   const [assignTarget, setAssignTarget] = useState<ZaloAccount | null>(null);
+  const [autoOpen, setAutoOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [checkingIds, setCheckingIds] = useState<string[]>([]);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -648,7 +864,6 @@ const ZaloAccountManagement: React.FC = () => {
     return () => window.clearTimeout(t);
   }, [notice]);
 
-  const disconnected = accounts.filter((a) => a.status === 'DISCONNECTED');
   const locked = accounts.filter((a) => a.status === 'LOCKED');
 
   const rows = useMemo(
@@ -715,31 +930,6 @@ const ZaloAccountManagement: React.FC = () => {
         <h1 className="text-lg font-black text-gray-800 uppercase tracking-tight">Quản lý tài khoản Zalo</h1>
       </div>
 
-      {notice && (
-        <div
-          className={`rounded border px-3 py-1.5 text-sm font-medium ${
-            notice.type === 'success' ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-700'
-          }`}
-        >
-          {notice.text}
-        </div>
-      )}
-
-      {disconnected.length > 0 && (
-        <div className="flex items-center gap-2 rounded border border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-700">
-          <AlertTriangle size={15} className="shrink-0" />
-          <span className="flex-1">
-            <b>{disconnected.map((a) => a.displayName).join(', ')}</b> đang mất kết nối — tin nhắn khách gửi đến sẽ không vào hệ
-            thống cho đến khi quét QR đăng nhập lại.
-          </span>
-          {disconnected.length === 1 && (
-            <button type="button" onClick={() => setCredentialTarget(disconnected[0])} className="shrink-0 text-xs font-bold underline hover:no-underline">
-              Quét QR đăng nhập lại
-            </button>
-          )}
-        </div>
-      )}
-
       {locked.length > 0 && (
         <div className="flex items-center gap-2 rounded border border-red-300 bg-red-50 px-3 py-1.5 text-sm text-red-700">
           <ShieldAlert size={15} className="shrink-0" />
@@ -786,6 +976,10 @@ const ZaloAccountManagement: React.FC = () => {
         <button type="button" onClick={() => setCreating(true)} className={compactOutline}>
           <Plus size={14} />
           <span>Thêm tài khoản</span>
+        </button>
+        <button type="button" onClick={() => setAutoOpen(true)} className={compactOutline}>
+          <Wand2 size={14} />
+          <span>Phân bổ tự động</span>
         </button>
       </div>
 
@@ -1051,6 +1245,7 @@ const ZaloAccountManagement: React.FC = () => {
         onClose={() => setAssignTarget(null)}
         onSaved={(text) => setNotice({ type: 'success', text })}
       />
+      <AutoAssignDialog open={autoOpen} onClose={() => setAutoOpen(false)} onSaved={(text) => setNotice({ type: 'success', text })} />
       <CreateAccountDialog
         open={creating}
         onClose={() => setCreating(false)}
