@@ -42,6 +42,7 @@ import {
   Sparkles,
   Star,
   Pencil,
+  PhoneOutgoing,
   Table2,
   Trash2,
   TrendingDown,
@@ -61,6 +62,7 @@ import ImageUploadSection from '../shared/ImageUploadSection';
 import RescueVehicleCameraSection from '../shared/RescueVehicleCameraSection';
 import RescueOrderLocationSection from '../shared/RescueOrderLocationSection';
 import RescueOrderActionLog from '../shared/RescueOrderActionLog';
+import OsaOutboundCallSection from '../shared/OsaOutboundCallSection';
 import ChangeRescueResourceModal from '../shared/ChangeRescueResourceModal';
 import ServiceSelectionField from '../shared/ServiceSelectionField';
 import AISuggestionSection from '../shared/AISuggestionSection';
@@ -2681,6 +2683,7 @@ const GuestOrderDetails: React.FC<{
     { id: 'invoice', label: 'Hóa đơn', icon: <FileText size={16}/> },
     { id: 'payment-request', label: 'Đề nghị thanh toán', icon: <CreditCard size={16}/> },
     { id: 'action-log', label: 'Nhật ký', icon: <History size={16}/> },
+    { id: 'osa-calls', label: 'Cuộc gọi ra', icon: <PhoneOutgoing size={16}/> },
   ];
 
   // Mock data for Searching/RescueList component
@@ -4631,6 +4634,20 @@ const GuestOrderDetails: React.FC<{
                 plate={vehiclePlate}
                 address={mapAddress}
                 serviceName={navState?.mainService || 'Kéo xe'}
+              />
+            </div>
+          </div>
+
+          {/* 11. Cuộc gọi ra của OSA */}
+          <div id="section-osa-calls" className={`scroll-mt-40 ${isVisible('osa-calls') ? 'block' : 'hidden'}`}>
+            <div className="border rounded-lg shadow-sm bg-white overflow-hidden text-left">
+              <SectionHeader title="Cuộc gọi ra của OSA" number={11} icon={<PhoneOutgoing size={18} />} />
+              <OsaOutboundCallSection
+                statusId={currentStatus}
+                customerName={customerName}
+                customerPhone={customerPhone}
+                driverName={selectedDriver?.name ?? 'Tài xế'}
+                driverPhone={driverPhone}
               />
             </div>
           </div>
