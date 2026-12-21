@@ -46,6 +46,17 @@ import {
   primaryBtnClass,
   selectClass,
 } from '../rescue-partner-admin/adminUi';
+import VatConfigSection from '../../components/VatConfigSection';
+import {
+  currentRateOfDrafts,
+  defaultCreateDrafts,
+  draftsFromRecords,
+  getVatPeriods,
+  nowLocal,
+  saveVatPeriods,
+  validateVatDrafts,
+  type VatPeriodDraft,
+} from '../../data/vatMockData';
 
 type FormMode = 'view' | 'edit' | 'create';
 
@@ -374,6 +385,10 @@ const RescuePackageForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
     };
   });
   const [error, setError] = useState('');
+  const now = useMemo(() => nowLocal(), []);
+  const [vatPeriods, setVatPeriods] = useState<VatPeriodDraft[]>(() =>
+    existing ? draftsFromRecords(getVatPeriods('PACKAGE', existing.packageCode), now) : defaultCreateDrafts(now),
+  );
 
   const update = <K extends keyof FormState>(field: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -447,13 +462,6 @@ const RescuePackageForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
       setError('Giá gói phải là số ≥ 0.');
       return;
     }
-    if (form.vat.trim()) {
-      const vat = Number(form.vat);
-      if (!Number.isFinite(vat) || vat < 0 || vat > 100) {
-        setError('VAT phải là số từ 0 đến 100.');
-        return;
-      }
-    }
     if (form.durationValue.trim()) {
       const d = Number(form.durationValue);
       if (!Number.isInteger(d) || d < 0) {
@@ -470,6 +478,11 @@ const RescuePackageForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
     }
     if (isPackageCodeTaken(form.packageCode, existing?.id)) {
       setError(`Mã gói "${form.packageCode.trim()}" đã tồn tại.`);
+      return;
+    }
+    const vatError = validateVatDrafts(vatPeriods, nowLocal());
+    if (vatError) {
+      setError(vatError);
       return;
     }
 
@@ -582,9 +595,10 @@ const RescuePackageForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
       }
     }
 
-    const payload = toPayload(form);
+    const payload = { ...toPayload(form), vat: currentRateOfDrafts(vatPeriods, nowLocal()) };
     if (mode === 'create') {
       const created = createMockPackage(payload);
+      saveVatPeriods('PACKAGE', created.packageCode, vatPeriods);
       navigate('/admin/rescue-packages', {
         state: { notice: `Đã tạo gói ${created.name} (${created.packageCode}).` },
       });
@@ -592,6 +606,7 @@ const RescuePackageForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
     }
     if (existing) {
       updateMockPackage(existing.id, payload);
+      saveVatPeriods('PACKAGE', existing.packageCode, vatPeriods);
       navigate('/admin/rescue-packages', {
         state: { notice: `Đã cập nhật gói ${form.name.trim()}.` },
       });
@@ -748,17 +763,6 @@ const RescuePackageForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
               />
             </div>
             <div className="min-w-0">
-              <FieldLabel>VAT (%)</FieldLabel>
-              <input
-                className={inputClass}
-                value={form.vat}
-                disabled={disabled}
-                inputMode="decimal"
-                placeholder="8"
-                onChange={(e) => update('vat', e.target.value.replace(/[^\d.]/g, ''))}
-              />
-            </div>
-            <div className="min-w-0">
               <FieldLabel>Thời hạn (tháng)</FieldLabel>
               <input
                 className={inputClass}
@@ -809,6 +813,8 @@ const RescuePackageForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
 
         </div>
       </div>
+
+      <VatConfigSection mode={mode} periods={vatPeriods} onChange={setVatPeriods} now={now} />
 
       <div className="border rounded-lg shadow-sm overflow-visible bg-white w-full min-w-0">
         <div className="overflow-hidden rounded-t-lg">

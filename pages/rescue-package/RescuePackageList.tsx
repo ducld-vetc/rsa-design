@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { getVatRateAt } from '../../data/vatMockData';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Edit3, Eye, FileSpreadsheet, Package, Plus, Search, Trash2 } from 'lucide-react';
 import {
@@ -165,7 +166,7 @@ const RescuePackageList: React.FC = () => {
       'Loại gói',
       'Đối tượng',
       'Giá',
-      'VAT (%)',
+      'VAT hiện tại (%)',
       'Thời hạn (tháng)',
       'Số dịch vụ',
       'Doanh nghiệp khai thác',
@@ -183,7 +184,7 @@ const RescuePackageList: React.FC = () => {
         PACKAGE_TYPE_LABEL[row.packageType],
         TARGET_CUSTOMER_LABEL[row.targetCustomer],
         row.price,
-        row.vat ?? '',
+        getVatRateAt('PACKAGE', row.packageCode) ?? '',
         row.durationValue ?? '',
         row.services.length,
         row.corporates

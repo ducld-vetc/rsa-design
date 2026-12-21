@@ -31,6 +31,16 @@ import {
   primaryBtnClass,
   selectClass,
 } from '../rescue-partner-admin/adminUi';
+import VatConfigSection from '../../components/VatConfigSection';
+import {
+  defaultCreateDrafts,
+  draftsFromRecords,
+  getVatPeriods,
+  nowLocal,
+  saveVatPeriods,
+  validateVatDrafts,
+  type VatPeriodDraft,
+} from '../../data/vatMockData';
 
 type FormMode = 'view' | 'edit' | 'create';
 
@@ -109,6 +119,10 @@ const RescueServiceForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
     };
   });
   const [error, setError] = useState('');
+  const now = useMemo(() => nowLocal(), []);
+  const [vatPeriods, setVatPeriods] = useState<VatPeriodDraft[]>(() =>
+    existing ? draftsFromRecords(getVatPeriods('SERVICE', existing.serviceCode), now) : defaultCreateDrafts(now),
+  );
 
   const update = <K extends keyof FormState>(field: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -152,10 +166,16 @@ const RescueServiceForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
       setError(`Mã dịch vụ "${form.serviceCode.trim()}" đã tồn tại.`);
       return;
     }
+    const vatError = validateVatDrafts(vatPeriods, nowLocal());
+    if (vatError) {
+      setError(vatError);
+      return;
+    }
 
     const payload = toPayload(form);
     if (mode === 'create') {
       const created = createMockService(payload);
+      saveVatPeriods('SERVICE', created.serviceCode, vatPeriods);
       navigate('/admin/rescue-services', {
         state: { notice: `Đã tạo dịch vụ ${created.name} (${created.serviceCode}).` },
       });
@@ -163,6 +183,7 @@ const RescueServiceForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
     }
     if (existing) {
       updateMockService(existing.id, payload);
+      saveVatPeriods('SERVICE', existing.serviceCode, vatPeriods);
       navigate('/admin/rescue-services', {
         state: { notice: `Đã cập nhật dịch vụ ${form.name.trim()}.` },
       });
@@ -365,6 +386,8 @@ const RescueServiceForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
           </div>
         </div>
       </div>
+
+      <VatConfigSection mode={mode} periods={vatPeriods} onChange={setVatPeriods} now={now} />
 
       <div className="border rounded-lg shadow-sm bg-white w-full min-w-0">
         <div className="overflow-hidden rounded-t-lg">
