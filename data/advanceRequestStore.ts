@@ -33,6 +33,7 @@ export interface AdvanceRequest {
   rejectReason: string;
   proofLabel: string;
   proofUrl: string;
+  qrUrl: string;
   cccdFrontUrl: string;
   cccdBackUrl: string;
   bankName: string;
@@ -171,6 +172,7 @@ export const seedOrderAdvances = (
       rejectReason: '',
       proofLabel: 'UNC_tra_ncc.jpg',
       proofUrl: 'https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=800&h=600&fit=crop',
+      qrUrl: '',
       cccdFrontUrl: '',
       cccdBackUrl: '',
       bankName: 'Vietcombank',
@@ -195,6 +197,7 @@ export const seedOrderAdvances = (
       rejectReason: '',
       proofLabel: 'UNC_hoan_khach.jpg',
       proofUrl: 'https://images.unsplash.com/photo-1563013544-824ae1b704d3?w=800&h=600&fit=crop',
+      qrUrl: '',
       cccdFrontUrl: '',
       cccdBackUrl: '',
       bankName: 'MB Bank',
@@ -219,6 +222,7 @@ export const seedOrderAdvances = (
       rejectReason: '',
       proofLabel: '',
       proofUrl: '',
+      qrUrl: '',
       cccdFrontUrl: '',
       cccdBackUrl: '',
       bankName: 'Techcombank',
@@ -239,8 +243,7 @@ export const createAdvanceRequest = (input: {
   reasonId: string;
   requestedAmount: number;
   note: string;
-  proofLabel: string;
-  proofUrl: string;
+  qrUrl: string;
   cccdFrontUrl: string;
   cccdBackUrl: string;
   bankName: string;
@@ -260,8 +263,9 @@ export const createAdvanceRequest = (input: {
       status: 'pending',
       note: input.note,
       rejectReason: '',
-      proofLabel: input.proofLabel,
-      proofUrl: input.proofUrl,
+      proofLabel: '',
+      proofUrl: '',
+      qrUrl: input.qrUrl,
       cccdFrontUrl: input.cccdFrontUrl,
       cccdBackUrl: input.cccdBackUrl,
       bankName: input.bankName,
@@ -273,6 +277,39 @@ export const createAdvanceRequest = (input: {
     ...requests,
   ];
   emit();
+};
+
+export type AdvanceRequestEdit = Pick<
+  AdvanceRequest,
+  | 'accountHolder'
+  | 'requestedAmount'
+  | 'note'
+  | 'qrUrl'
+  | 'cccdFrontUrl'
+  | 'cccdBackUrl'
+  | 'proofLabel'
+  | 'proofUrl'
+>;
+
+export const isAdvanceEditable = (item: AdvanceRequest) =>
+  (item.status === 'pending' || item.status === 'confirmed') && !lockedOrders.has(item.orderId);
+
+/**
+ * Sửa yêu cầu Chờ xử lý / Đã tạm ứng khi đơn chưa khóa, trạng thái giữ nguyên.
+ * openedStatus: trạng thái lúc mở form. Trả về false nếu yêu cầu đã đổi trạng thái hoặc đơn đã khóa.
+ */
+export const updateAdvanceRequest = (
+  id: string,
+  openedStatus: AdvanceRequest['status'],
+  patch: AdvanceRequestEdit
+) => {
+  const target = requests.find((item) => item.id === id);
+  if (!target || target.status !== openedStatus || !isAdvanceEditable(target)) return false;
+  const actualAmount = target.status === 'confirmed' ? patch.requestedAmount : target.actualAmount;
+  const updatedAt = new Date().toLocaleString('vi-VN', { hour12: false });
+  requests = requests.map((item) => (item.id === id ? { ...item, ...patch, actualAmount, updatedAt } : item));
+  emit();
+  return true;
 };
 
 export const cancelAdvanceRequest = (id: string) => {

@@ -27,7 +27,10 @@ const send = (method, params = {}) => new Promise((r) => { const id = ++seq; wai
 const js = async (expr) => { const m = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (m.result?.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails)); return m.result?.result?.value; };
 const clickText = (sel, text) => js(`(() => { const el = [...document.querySelectorAll('${sel}')].find((b) => b.textContent.trim().includes(${JSON.stringify(text)})); if (!el) throw new Error('not found ' + ${JSON.stringify(text)}); el.click(); return true; })()`);
 const go = async (p) => { await js(`history.pushState({}, '', '${p}'); dispatchEvent(new PopStateEvent('popstate'))`); await sleep(700); };
+// ONLY=15,06 node capture.mjs → chỉ chụp lại các ảnh có số tương ứng
+const ONLY = (process.env.ONLY ?? '').split(',').filter(Boolean);
 const shot = async (name) => {
+  if (ONLY.length && !ONLY.includes(name.slice(0, 2))) return;
   await clearBg();
   await sleep(500);
   // Chụp cả khung điện thoại, nền trong suốt; chừa lề để giữ bóng đổ của khung
@@ -50,6 +53,7 @@ await clickText('button', 'Đăng nhập'); await sleep(1000);
 await js(`[...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Đăng nhập').pop().click()`); await sleep(1500);
 
 // Thông báo đẩy + popup khi có yêu cầu mới
+await clickText('button', 'Hiện thông báo'); await sleep(600);
 await shot('01-thong-bao-popup');
 await clickText('button', 'Để sau'); await sleep(300);
 await js(`document.querySelector('.drv-push__close')?.click()`);
@@ -64,9 +68,11 @@ await js(`document.querySelector('.order-detail-sheet__scroll').scrollTop = 9999
 await clickText('button', 'Từ chối'); await shot('08-tu-choi');
 await clickText('.dls-sheet button, .dls-sheet label', 'Lý do khác'); await shot('09-tu-choi-ly-do-khac');
 await js(`document.querySelector('.dls-sheet-overlay [aria-label], .dls-sheet button[aria-label]')?.click()`);
+await go('/advances/adv-ncc'); await js(`document.querySelector('.order-detail-sheet__scroll').scrollTop = 0`); await shot('15-chi-tiet-da-chinh-sua');
 await go('/advances/adv-ncc/proof'); await sleep(1500); await shot('10-chup-unc');
 await go('/advances/adv-done'); await shot('11-chi-tiet-thanh-cong');
 await js(`document.querySelector('.order-detail-sheet__scroll').scrollTop = 99999`); await shot('12-chi-tiet-thanh-cong-cuoi');
+await go('/advances/adv-approved'); await js(`document.querySelector('.order-detail-sheet__scroll').scrollTop = 99999`); await shot('16-chi-tiet-dntt-da-duyet');
 await go('/notifications'); await shot('13-muc-thong-bao');
 await go('/advances/adv-cancel'); await shot('14-chi-tiet-da-huy');
 

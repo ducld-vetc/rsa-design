@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Eye, Upload, X } from 'lucide-react';
 import AppSelect from './AppSelect';
 import {
@@ -12,6 +12,9 @@ import {
   isAdvanceLocked,
   seedOrderAdvances,
   subscribeAdvanceRequests,
+  isAdvanceEditable,
+  updateAdvanceRequest,
+  type AdvanceRequest,
 } from '../data/advanceRequestStore';
 
 type PhotoFile = { name: string; url: string };
@@ -43,6 +46,11 @@ const AdvanceRequestSection: React.FC<AdvanceRequestSectionProps> = ({
   useSyncExternalStore(subscribeAdvanceRequests, getAdvanceRequestVersion);
   const [listOpen, setListOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingStatus, setEditingStatus] = useState<AdvanceRequest['status']>('pending');
+  const [proof, setProof] = useState<PhotoFile | null>(null);
+  const [formError, setFormError] = useState('');
+  const formRef = useRef<HTMLDivElement>(null);
   const [advancerName, setAdvancerName] = useState(ADVANCE_USERS[0].name);
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -65,7 +73,12 @@ const AdvanceRequestSection: React.FC<AdvanceRequestSectionProps> = ({
   const advancedTotal =
     confirmedAmount(orderId, 'refund_customer') + confirmedAmount(orderId, 'pay_supplier');
 
+  const editing = editingId ? rows.find((row) => row.id === editingId) ?? null : null;
+
   const resetForm = () => {
+    setEditingId(null);
+    setFormError('');
+    setAdvancerName(ADVANCE_USERS[0].name);
     setFieldErrors({});
     setAmount('');
     setNote('');
@@ -73,6 +86,7 @@ const AdvanceRequestSection: React.FC<AdvanceRequestSectionProps> = ({
     setAttachment(null);
     setCccdFront(null);
     setCccdBack(null);
+    setProof(null);
   };
 
   const clearFieldError = (key: keyof FieldErrors) => {
@@ -84,31 +98,84 @@ const AdvanceRequestSection: React.FC<AdvanceRequestSectionProps> = ({
     });
   };
 
-  const handleCreate = () => {
+  const closeForm = () => {
+    resetForm();
+    setFormOpen(false);
+  };
+
+  const toggleCreateForm = () => {
+    if (editingId) {
+      resetForm();
+      setFormOpen(true);
+      return;
+    }
+    setFormOpen((current) => !current);
+  };
+
+  const startEdit = (row: AdvanceRequest) => {
+    setFieldErrors({});
+    setFormError('');
+    setEditingId(row.id);
+    setEditingStatus(row.status);
+    setProof(toPhoto(row.proofLabel || 'Ủy nhiệm chi', row.proofUrl));
+    setAdvancerName(row.advancerName);
+    setAccountHolder(row.accountHolder);
+    setAmount(formatMoney(row.requestedAmount));
+    setNote(row.note);
+    setAttachment(toPhoto('QR chuyển khoản', row.qrUrl));
+    setCccdFront(toPhoto('CCCD mặt trước', row.cccdFrontUrl));
+    setCccdBack(toPhoto('CCCD mặt sau', row.cccdBackUrl));
+    setFormOpen(true);
+    window.requestAnimationFrame(() =>
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    );
+  };
+
+  const formValues = {
+    accountHolder: accountHolder.trim(),
+    requestedAmount: parseMoney(amount),
+    note: note.trim(),
+    qrUrl: attachment?.url ?? '',
+    cccdFrontUrl: cccdFront?.url ?? '',
+    cccdBackUrl: cccdBack?.url ?? '',
+    proofLabel: proof?.name ?? '',
+    proofUrl: proof?.url ?? '',
+  };
+  const editingConfirmed = editingId !== null && editingStatus === 'confirmed';
+  const unchanged =
+    editing !== null &&
+    (Object.keys(formValues) as (keyof typeof formValues)[]).every(
+      (key) => editing[key] === formValues[key]
+    );
+
+  const handleSubmit = () => {
     const requested = parseMoney(amount);
     const nextErrors: FieldErrors = {};
     if (!advancerName) nextErrors.advancer = 'Chọn người tạm ứng.';
     if (!accountHolder.trim()) nextErrors.holder = 'Nhập tên chủ tài khoản.';
-    if (requested <= 0) nextErrors.amount = 'Nhập số tiền lớn hơn 0.';    setFieldErrors(nextErrors);
+    if (requested <= 0) nextErrors.amount = 'Nhập số tiền lớn hơn 0.';
+    setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
+    if (editingId) {
+      if (!updateAdvanceRequest(editingId, editingStatus, formValues)) {
+        setFormError('Yêu cầu vừa được cập nhật hoặc đơn đã khóa. Vui lòng tải lại và kiểm tra.');
+        return;
+      }
+      closeForm();
+      setListOpen(true);
+      return;
+    }
     createAdvanceRequest({
+      ...formValues,
       orderId,
       advancerName,
       purpose: 'refund_customer',
       reimburseBy: 'accountant',
       reasonId: '',
-      requestedAmount: requested,
-      note: note.trim(),
-      proofLabel: attachment?.name ?? '',
-      proofUrl: attachment?.url ?? '',
-      cccdFrontUrl: cccdFront?.url ?? '',
-      cccdBackUrl: cccdBack?.url ?? '',
       bankName: '',
       accountNumber: '',
-      accountHolder: accountHolder.trim(),
     });
-    resetForm();
-    setFormOpen(false);
+    closeForm();
     setListOpen(true);
   };
 
@@ -132,7 +199,7 @@ const AdvanceRequestSection: React.FC<AdvanceRequestSectionProps> = ({
               title="Tạo yêu cầu ứng tiền"
               disabled={locked}
               aria-expanded={formOpen}
-              onClick={() => setFormOpen((current) => !current)}
+              onClick={toggleCreateForm}
               className={`shrink-0 px-2.5 py-1.5 rounded text-[10px] font-bold shadow-sm whitespace-nowrap transition-all active:scale-95 ${formOpen ? 'border border-green-600 bg-white text-green-700 hover:bg-green-50' : 'bg-green-600 text-white hover:bg-green-700'} ${locked ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               Yêu cầu
@@ -165,11 +232,19 @@ const AdvanceRequestSection: React.FC<AdvanceRequestSectionProps> = ({
       </div>
 
       {!locked && formOpen && (
-        <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50/60 p-4">
-          <p className="mb-3 text-xs font-bold text-gray-700">Tạo yêu cầu tạm ứng</p>
+        <div ref={formRef} className="mt-4 rounded-lg border border-gray-200 bg-gray-50/60 p-4">
+          <p className="mb-3 text-xs font-bold text-gray-700">
+            {editingId ? 'Chỉnh sửa yêu cầu tạm ứng' : 'Tạo yêu cầu tạm ứng'}
+          </p>
+          {editingConfirmed && (
+            <p className="-mt-2 mb-3 text-[10px] font-medium text-amber-600">
+              Yêu cầu đã tạm ứng: Số thực chi sẽ đổi theo Số tiền mới. Kiểm tra Số tiền khớp với ủy nhiệm chi.
+            </p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4 items-start">
             <Field label="Người tạm ứng" required error={fieldErrors.advancer}>
               <AppSelect
+                disabled={Boolean(editingId)}
                 value={advancerName}
                 onChange={(value) => {
                   setAdvancerName(value);
@@ -206,7 +281,8 @@ const AdvanceRequestSection: React.FC<AdvanceRequestSectionProps> = ({
                 inputMode="numeric"
                 placeholder="0"
                 className={`${inputClass(Boolean(fieldErrors.amount))} text-right font-bold`}
-              />            </Field>
+              />
+            </Field>
             <Field label="Ghi chú">
               <input
                 value={note}
@@ -224,17 +300,33 @@ const AdvanceRequestSection: React.FC<AdvanceRequestSectionProps> = ({
             <Field label="CCCD mặt sau">
               <PhotoSlot value={cccdBack} onChange={setCccdBack} onPreview={setPreview} />
             </Field>
-            <div className="flex justify-end sm:pt-[18px]">
+            {editingConfirmed && (
+              <Field label="Ủy nhiệm chi" required>
+                <PhotoSlot value={proof} onChange={setProof} onPreview={setPreview} removable={false} />
+              </Field>
+            )}
+            <div className={`flex justify-end gap-2 sm:pt-[18px] ${editingConfirmed ? 'sm:col-span-full' : ''}`}>
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={closeForm}
+                  className="shrink-0 border border-gray-300 bg-white text-gray-600 px-4 py-2 rounded text-xs font-bold whitespace-nowrap transition-all hover:bg-gray-50 active:scale-95"
+                >
+                  Đóng
+                </button>
+              )}
               <button
                 type="button"
-                title="Tạo yêu cầu ứng tiền"
-                onClick={handleCreate}
-                className="shrink-0 bg-green-600 text-white px-4 py-2 rounded text-xs font-bold shadow-sm whitespace-nowrap transition-all hover:bg-green-700 active:scale-95"
+                title={editingId ? 'Lưu thay đổi yêu cầu ứng tiền' : 'Tạo yêu cầu ứng tiền'}
+                disabled={unchanged}
+                onClick={handleSubmit}
+                className="shrink-0 bg-green-600 text-white px-4 py-2 rounded text-xs font-bold shadow-sm whitespace-nowrap transition-all hover:bg-green-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Tạo mới
+                {editingId ? 'Lưu thay đổi' : 'Tạo mới'}
               </button>
             </div>
           </div>
+          {formError && <p className="mt-3 text-[10px] font-medium text-red-500">{formError}</p>}
         </div>
       )}
 
@@ -294,14 +386,28 @@ const AdvanceRequestSection: React.FC<AdvanceRequestSectionProps> = ({
                     )}
                   </td>
                   <td className="py-2 text-right">
-                    {row.status === 'pending' && !locked && (
-                      <button
-                        type="button"
-                        onClick={() => cancelAdvanceRequest(row.id)}
-                        className="text-[10px] font-bold text-red-500 hover:underline"
-                      >
-                        Hủy
-                      </button>
+                    {isAdvanceEditable(row) && (
+                      <div className="flex justify-end gap-3">
+                        <button
+                          type="button"
+                          onClick={() => startEdit(row)}
+                          className="text-[10px] font-bold text-blue-600 hover:underline"
+                        >
+                          Sửa
+                        </button>
+                        {row.status === 'pending' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              cancelAdvanceRequest(row.id);
+                              if (row.id === editingId) closeForm();
+                            }}
+                            className="text-[10px] font-bold text-red-500 hover:underline"
+                          >
+                            Hủy
+                          </button>
+                        )}
+                      </div>
                     )}
                   </td>
                 </tr>
@@ -357,6 +463,8 @@ const MoneyField: React.FC<{
   </div>
 );
 
+const toPhoto = (name: string, url: string): PhotoFile | null => (url ? { name, url } : null);
+
 const fieldInput =
   'w-full border rounded px-3 py-1.5 text-xs outline-none focus:border-vetc-green transition-all bg-white placeholder:text-gray-400';
 
@@ -371,7 +479,8 @@ const PhotoSlot: React.FC<{
   value: PhotoFile | null;
   onChange: (file: PhotoFile | null) => void;
   onPreview: (file: PhotoFile) => void;
-}> = ({ label, value, onChange, onPreview }) => (
+  removable?: boolean;
+}> = ({ label, value, onChange, onPreview, removable = true }) => (
   <div className="min-w-0">
     {label && <p className="mb-1 text-[10px] font-bold uppercase text-gray-400">{label}</p>}
     <label className="inline-flex h-[34px] cursor-pointer items-center gap-2 rounded border border-dashed border-gray-300 px-3 text-xs font-bold text-gray-600 hover:border-vetc-green hover:text-vetc-green">
@@ -396,6 +505,15 @@ const PhotoSlot: React.FC<{
         className="mt-2 block overflow-hidden rounded border border-gray-200 bg-gray-50"
       >
         <img src={value.url} alt={value.name} className="h-16 w-full max-w-[120px] object-cover" />
+      </button>
+    )}
+    {value && removable && (
+      <button
+        type="button"
+        onClick={() => onChange(null)}
+        className="mt-1 text-[10px] font-bold text-red-500 hover:underline"
+      >
+        Xóa ảnh
       </button>
     )}
   </div>

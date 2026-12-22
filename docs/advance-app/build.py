@@ -6,7 +6,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'payment-request'))
-from build import Raw, RED, blk, code, group, revision, row, table, td, th  # noqa: E402
+from build import Raw, RED, anchors, blk, code, group, revision, row, table, td, th  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -27,7 +27,7 @@ def screen(title, images, rows):
     """Bảng mô tả màn hình: cột ảnh bên trái (1 ô), bảng field bên phải."""
     ui = ''.join(str(img(n)) for n in images)
     body = ''.join(rows)
-    return (f'<h3>{title}</h3>'
+    return (f'<h3>{anchors(title)}</h3>'
             '<table class="relative-table wrapped"><colgroup><col style="width: 300px;" /><col style="width: 1185px;" /></colgroup>'
             f'<tbody><tr>{th("UI")}{th("Mô tả")}</tr><tr>'
             f'<td style="text-align: left;vertical-align: top;"><div class="content-wrapper">{ui}</div></td>'
@@ -35,8 +35,8 @@ def screen(title, images, rows):
             + table(HEAD, [body], widths=W) + '</div></td></tr></tbody></table>')
 
 
-def f(n, field, comp, mand, desc):
-    return row([str(n), field, comp, mand, desc])
+def f(n, field, comp, mand, desc, hl=False):
+    return row([str(n), field, comp, mand, desc], hl)
 
 
 # ----------------------------------------------------------------- Đầu trang
@@ -64,7 +64,7 @@ def overview():
         '- Xem chi tiết yêu cầu, copy thông tin chuyển khoản, quét QR chuyển khoản\n'
         '- Chuyển khoản ngoài app (app ngân hàng)\n'
         '- Quay lại app → Ấn "Hoàn thành" và chụp ủy nhiệm chi, hoặc ấn "Từ chối" và chọn lý do') +
-        '<h2>Trạng thái yêu cầu trên app</h2>' + table(['Mã (status)', 'Hiển thị trên app', 'Màu badge', 'Mô tả'], [
+        anchors('<h2>[[#trang-thai]]Trạng thái yêu cầu trên app</h2>') + table(['Mã (status)', 'Hiển thị trên app', 'Màu badge', 'Mô tả'], [
             row(['PENDING', '"Chờ xử lý"', 'Vàng', 'Vừa tạo trên CMS, chờ Người tạm ứng xử lý\nĐược phép "Hoàn thành" / "Từ chối"']),
             row(['CONFIRMED', '"Đã tạm ứng"', 'Xanh lá', 'Người tạm ứng đã chuyển tiền và tải ảnh ủy nhiệm chi']),
             row(['REJECTED', '"Từ chối"', 'Đỏ', 'Người tạm ứng từ chối, có lý do']),
@@ -92,7 +92,7 @@ def flow():
 
 # ----------------------------------------------------------------- Màn hình
 def s_notify():
-    return screen('1. Thông báo yêu cầu ứng tiền mới', ['01-thong-bao-popup', '13-muc-thong-bao'], [
+    return screen('[[#thong-bao]]1. Thông báo yêu cầu ứng tiền mới', ['01-thong-bao-popup', '13-muc-thong-bao'], [
         f(1, 'Push notification', 'Notification', 'N/A',
           'Gửi cho Người tạm ứng (advancer_code) ngay khi yêu cầu được tạo trên CMS\n'
           'Bố cục kiểu thông báo iOS, nền mờ, bo góc:\n'
@@ -120,6 +120,16 @@ def s_notify():
           'Body: "{Mã đơn} · Số yêu cầu {Số tiền}. {Người yêu cầu} vừa gửi yêu cầu."\n'
           'Thời gian: Giờ tạo yêu cầu (HH:mm), quá ngày hiển thị "Hôm qua" / ngày\n'
           'Thao tác: Ấn → Đánh dấu đã đọc, mở Chi tiết yêu cầu ứng tiền'),
+        f(4, '[[#thong-bao-sua]]Thông báo yêu cầu đã được chỉnh sửa', 'Notification\nList item', 'N/A',
+          'Gửi cho Người tạm ứng mỗi khi OSA/ADMIN lưu chỉnh sửa trên CMS (yêu cầu PENDING hoặc CONFIRMED)\n'
+          'Title: "Yêu cầu ứng tiền đã được chỉnh sửa"\n'
+          'Body:\n'
+          '- PENDING, có đổi số tiền → "{Mã đơn} · Số yêu cầu {Số cũ} → {Số mới}. Kiểm tra lại trước khi chuyển khoản."\n'
+          '- PENDING, chỉ đổi thông tin khác → "{Mã đơn} · Thông tin yêu cầu đã được cập nhật. Kiểm tra lại trước khi chuyển khoản."\n'
+          '- CONFIRMED, có đổi số tiền → "{Mã đơn} · Số thực chi {Số cũ} → {Số mới}. Kiểm tra lại với ủy nhiệm chi."\n'
+          '- CONFIRMED, chỉ đổi thông tin khác → "{Mã đơn} · Thông tin yêu cầu đã được cập nhật. Kiểm tra lại với ủy nhiệm chi."\n'
+          'Gửi push và thêm 1 dòng chưa đọc vào mục Thông báo\n'
+          'Thao tác: Ấn → Mở Chi tiết yêu cầu ứng tiền', True),
     ])
 
 
@@ -133,7 +143,7 @@ def s_account():
 
 
 def s_list():
-    return screen('3. Yêu cầu ứng tiền - Danh sách', ['03-danh-sach', '05-danh-sach-da-loc'], [
+    return screen('[[#danh-sach]]3. Yêu cầu ứng tiền - Danh sách', ['03-danh-sach', '05-danh-sach-da-loc'], [
         f(1, 'Header', 'Text\nButton', 'N/A',
           'Title: "Yêu cầu ứng tiền"\n'
           'Button Back: Ấn → Quay lại màn hình Tài khoản'),
@@ -172,7 +182,7 @@ def s_list():
 
 
 def s_filter():
-    return screen('4. Yêu cầu ứng tiền - Bộ lọc', ['04-bo-loc'], [
+    return screen('[[#bo-loc]]4. Yêu cầu ứng tiền - Bộ lọc', ['04-bo-loc'], [
         f(1, 'Header', 'Text\nButton', 'N/A',
           'Title: "Lọc yêu cầu"\n'
           'Button X: Ấn → Đóng bottom sheet, không áp dụng thay đổi'),
@@ -196,8 +206,8 @@ def s_filter():
 
 
 def s_detail():
-    return screen('5. Chi tiết yêu cầu ứng tiền',
-                  ['06-chi-tiet-cho-ung', '07-chi-tiet-cho-ung-cuoi', '11-chi-tiet-thanh-cong', '12-chi-tiet-thanh-cong-cuoi', '14-chi-tiet-da-huy'], [
+    return screen('[[#chi-tiet]]5. Chi tiết yêu cầu ứng tiền',
+                  ['06-chi-tiet-cho-ung', '07-chi-tiet-cho-ung-cuoi', '15-chi-tiet-da-chinh-sua', '11-chi-tiet-thanh-cong', '12-chi-tiet-thanh-cong-cuoi', '16-chi-tiet-dntt-da-duyet', '14-chi-tiet-da-huy'], [
         f(1, 'Header', 'Text\nButton', 'N/A',
           'Title: Mã đơn cứu hộ + Badge trạng thái\n'
           'Subtitle: "{Biển số} · {Thời gian yêu cầu dd/MM/yyyy HH:mm}"\n'
@@ -228,11 +238,26 @@ def s_detail():
           'Không có ảnh nào → Ẩn mục\n'
           'Ấn ảnh → Xem toàn màn hình'),
         group('Mục Kết quả (theo trạng thái)', 5),
+        f('11a', '[[#canh-bao-sua]]Yêu cầu đã được chỉnh sửa', 'Section (cảnh báo)', 'N/A',
+          'Chỉ hiển thị khi yêu cầu được sửa trên CMS ở chính trạng thái hiện tại (PENDING hoặc CONFIRMED)\n'
+          'Sửa lúc PENDING, sau đó đã Hoàn thành → Không hiển thị nữa\n'
+          'Vị trí: Trên cùng, trước mục Yêu cầu\n'
+          'Nội dung:\n'
+          '- PENDING → "Số yêu cầu: {Số cũ} → {Số mới}. Cập nhật lúc {Thời gian}. Kiểm tra lại trước khi chuyển khoản."\n'
+          '- CONFIRMED → "Số thực chi: {Số cũ} → {Số mới}. Cập nhật lúc {Thời gian}. Kiểm tra lại với ủy nhiệm chi."\n'
+          '- Lần sửa gần nhất không đổi số tiền → Bỏ câu đầu', True),
         f(12, 'Đã tạm ứng', 'Section', 'N/A',
           'Chỉ hiển thị khi CONFIRMED\n'
           'Nội dung:\n'
           '- Số thực chi (actual_amount)\n'
           '- Ủy nhiệm chi: Ảnh đã tải, ấn để xem toàn màn hình'),
+        f('12a', '[[#doi-anh]]Nút Đổi ảnh', 'Button', 'N/A',
+          'Dùng khi Người tạm ứng tải nhầm ảnh ủy nhiệm chi\n'
+          'Chỉ hiển thị khi CONFIRMED và Đề nghị thanh toán của đơn chưa duyệt:\n'
+          '- Chưa tạo, Nháp, Chờ phê duyệt, Từ chối → Hiển thị nút\n'
+          '- Đã duyệt (Chờ thanh toán, Đã thanh toán) → Ẩn nút, hiển thị "Đề nghị thanh toán đã duyệt, không thể đổi ủy nhiệm chi."\n'
+          'Ấn → Mở màn hình Chụp ủy nhiệm chi\n'
+          'Không sửa Số thực chi trên app. Sai số tiền → Liên hệ OSA/ADMIN sửa trên CMS', True),
         f(13, 'Lý do từ chối', 'Section', 'N/A',
           'Chỉ hiển thị khi REJECTED\n'
           'Nội dung: reject_reason'),
@@ -250,7 +275,7 @@ def s_detail():
 
 
 def s_reject():
-    return screen('6. Từ chối ứng tiền', ['08-tu-choi', '09-tu-choi-ly-do-khac'], [
+    return screen('[[#tu-choi]]6. Từ chối ứng tiền', ['08-tu-choi', '09-tu-choi-ly-do-khac'], [
         f(1, 'Header', 'Text\nButton', 'N/A',
           'Title: "Lý do từ chối"\n'
           'Button X: Ấn → Đóng bottom sheet, giữ nguyên trạng thái'),
@@ -276,7 +301,7 @@ def s_reject():
 
 
 def s_proof():
-    return '<h3>7. Chụp ủy nhiệm chi</h3>' + table(HEAD, [
+    return anchors('<h3>[[#chup-unc]]7. Chụp ủy nhiệm chi</h3>') + table(HEAD, [
         f(1, 'Header', 'Text\nButton', 'N/A',
           'Title: "Ủy nhiệm chi"\n'
           'Tiến độ: "1/1"\n'
@@ -293,8 +318,20 @@ def s_proof():
           '- Cập nhật status = CONFIRMED, actual_amount = requested_amount\n'
           '- Quay lại Chi tiết: Badge "Đã tạm ứng", hiển thị mục "Đã tạm ứng"'),
         f(4, 'Điều kiện mở', 'N/A', 'N/A',
-          'Chỉ mở được khi yêu cầu đang PENDING\n'
-          'Yêu cầu đã được xử lý hoặc đã hủy → Quay về Danh sách'),
+          'Mở được khi:\n'
+          '- PENDING (từ nút "Hoàn thành")\n'
+          '- CONFIRMED và Đề nghị thanh toán của đơn chưa duyệt (từ nút "Đổi ảnh")\n'
+          'Trường hợp khác → Quay về Danh sách', True),
+        f(5, 'Xác nhận khi Đổi ảnh', 'Button', 'N/A',
+          'Upload ảnh mới → Thay proof_file_id\n'
+          'Giữ nguyên status = CONFIRMED và actual_amount\n'
+          'Đề nghị thanh toán được duyệt trong lúc đang chụp → Không lưu, hiển thị "Đề nghị thanh toán đã duyệt, không thể đổi ủy nhiệm chi."\n'
+          'Quay lại Chi tiết, hiển thị ảnh mới', True),
+        f(6, '[[#chan-du-lieu-cu]]Yêu cầu bị sửa trong lúc xử lý', 'Message', 'N/A',
+          'OSA/ADMIN sửa yêu cầu sau khi app đã tải Chi tiết → Không cho hoàn thành\n'
+          'Message: "Yêu cầu vừa được chỉnh sửa. Vui lòng kiểm tra lại số tiền và thông tin chuyển khoản."\n'
+          'Quay lại Chi tiết với dữ liệu mới, trạng thái vẫn "Chờ xử lý"\n'
+          'Đã lỡ chuyển theo số cũ → Liên hệ OSA/ADMIN sửa lại Số tiền đúng số đã chuyển, sau đó mới "Hoàn thành"', True),
     ], widths=W)
 
 
@@ -365,6 +402,8 @@ where r.id = :id
 
 SQL_CONFIRM = """
 -- Hoàn thành: chỉ cập nhật khi còn PENDING (chặn trường hợp OSA vừa hủy)
+-- và dữ liệu app đang xem là mới nhất (chặn trường hợp OSA vừa sửa)
+-- :seen_updated_at = updated_at app nhận được khi tải Chi tiết
 update rescue_advance_request
 set status        = 'CONFIRMED',
     actual_amount = requested_amount,
@@ -373,8 +412,31 @@ set status        = 'CONFIRMED',
     updated_at    = now()
 where id = :id
   and status = 'PENDING'
+  and updated_at = :seen_updated_at
   and (:is_super or advancer_code = :username);
--- 0 dòng → Trả lỗi "Yêu cầu đã được xử lý hoặc đã hủy"
+-- 0 dòng:
+--   Không còn PENDING → Trả lỗi "Yêu cầu đã được xử lý hoặc đã hủy"
+--   Còn PENDING       → Trả lỗi "Yêu cầu vừa được chỉnh sửa. Vui lòng kiểm tra lại số tiền và thông tin chuyển khoản."
+"""
+
+SQL_REPLACE_PROOF = """
+-- Đổi ảnh ủy nhiệm chi: Chỉ khi ĐNTT mới nhất của đơn chưa duyệt
+-- order_payment_request.status: 2 = Chờ thanh toán, 3 = Đã thanh toán (đều là đã duyệt)
+update rescue_advance_request r
+set proof_file_id = :proof_file_id,
+    updated_by    = :username,
+    updated_at    = now()
+where id = :id
+  and status = 'CONFIRMED'
+  and (:is_super or advancer_code = :username)
+  and coalesce((
+    select opr.status
+    from order_payment_request opr
+    where opr.rescue_order_v2_id = r.rescue_order_v2_id
+    order by opr.created_at desc, opr.id desc
+    limit 1
+  ), -1) not in (2, 3);
+-- 0 dòng do ĐNTT đã duyệt → Trả lỗi "Đề nghị thanh toán đã duyệt, không thể đổi ủy nhiệm chi."
 """
 
 SQL_REJECT = """
@@ -391,7 +453,7 @@ where id = :id
 
 
 def data_logic():
-    return ('<h1>Logic dữ liệu</h1>' + table(['#', 'Chức năng', 'Logic', 'Bảng / Trường'], [
+    return (anchors('<h1>[[#logic]]Logic dữ liệu</h1>') + table(['#', 'Chức năng', 'Logic', 'Bảng / Trường'], [
         row(['1', 'Danh sách + Bộ lọc', [
             'Nguồn: rescue_advance_request, join rescue_order_v2 lấy mã đơn và biển số, join staff lấy tên người yêu cầu\n'
             'Phân quyền: advancer_code = username đăng nhập (trừ hungnq2, thuytt4)\n'
@@ -404,7 +466,7 @@ def data_logic():
              'rescue_advance_request\nfile']),
         row(['5', 'Nội dung chuyển khoản', 'Ghép chuỗi, không lưu DB: "{rescue_order_code} TAM UNG"', 'rescue_order_v2.rescue_order_code']),
         row(['6', 'Hoàn thành', ['Upload ảnh ủy nhiệm chi trước → Lấy proof_file_id\nSau đó cập nhật trạng thái', code('sql', SQL_CONFIRM)],
-             'rescue_advance_request.status, actual_amount, proof_file_id, updated_by, updated_at']),
+             'rescue_advance_request.status, actual_amount, proof_file_id, updated_by, updated_at'], hl=True),
         row(['7', 'Từ chối', code('sql', SQL_REJECT), 'rescue_advance_request.status, reject_reason, updated_by, updated_at']),
         row(['8', 'Gửi thông báo', 'Khi tạo yêu cầu trên CMS (status = PENDING):\n'
              '- Người nhận: staff có username = advancer_code\n'
@@ -416,11 +478,15 @@ def data_logic():
              '- Khoản có reimburse_by = accountant được auto fill vào mục Người tạm ứng khi tạo Đề nghị thanh toán\n'
              'Còn yêu cầu PENDING trên đơn → Chặn tạo Đề nghị thanh toán',
              'rescue_advance_request']),
+        row(['10', 'Đổi ảnh ủy nhiệm chi', ['Upload ảnh mới trước → Lấy proof_file_id\nẢnh cũ giữ lại trên S3 để tra cứu\nGhi lịch sử: Người đổi, thời gian, file cũ, file mới\nĐNTT đọc ảnh từ proof_file_id → Ảnh mới tự hiển thị trên ĐNTT chưa duyệt', code('sql', SQL_REPLACE_PROOF)],
+             'rescue_advance_request.proof_file_id, updated_by, updated_at\norder_payment_request.status\naction_audit, action_audit_detail'], hl=True),
+        row(['11', 'Yêu cầu đã được chỉnh sửa', 'Nguồn: Lần chỉnh sửa gần nhất của yêu cầu trong lịch sử chỉnh sửa, lấy thời gian, số tiền cũ và trạng thái lúc sửa\nLuồng chỉnh sửa: Xem trang "n. Yêu cầu tạm ứng"',
+             'action_audit, action_audit_detail'], hl=True),
     ], widths=[40, 200, 760, 300]))
 
 
 def questions():
-    return ('<h1>Câu hỏi cần xác nhận</h1>' + table(['#', 'Nội dung', 'Đề xuất'], [
+    return (anchors('<h1>[[#cau-hoi]]Câu hỏi cần xác nhận</h1>') + table(['#', 'Nội dung', 'Đề xuất'], [
         row(['1', '{{Khi Từ chối / Hoàn thành có gửi thông báo lại cho người tạo (OSA/ADMIN) trên CMS không?}}',
              '{{Có, gửi thông báo CMS cho created_by}}']),
         row(['2', '{{Số thực chi luôn bằng số yêu cầu, hay cho Người tạm ứng sửa (≤ số yêu cầu) khi Hoàn thành?}}',
@@ -434,7 +500,11 @@ def page():
     return ''.join([
         revision([
             ('2026-11-26', 'v.1', 'Khởi tạo tài liệu', False),
-            ('2026-12-03', 'v.2', 'Viết lại theo UI mới của app, đồng nhất với CMS Admin:\n- Trường thông tin và tên trạng thái giống form/bảng Tạm ứng trên CMS\n- Thông báo, Danh sách, Bộ lọc, Chi tiết, Từ chối, Chụp ủy nhiệm chi\n- Bổ sung Logic dữ liệu và Câu hỏi cần xác nhận', False),
+            ('2026-12-03', 'v.2', 'Viết lại theo UI mới của app, đồng nhất với CMS Admin:\n- [[>trang-thai::Trường thông tin và tên trạng thái giống form/bảng Tạm ứng trên CMS]]\n- [[>thong-bao::Thông báo]], [[>danh-sach::Danh sách]], [[>bo-loc::Bộ lọc]], [[>chi-tiet::Chi tiết]], [[>tu-choi::Từ chối]], [[>chup-unc::Chụp ủy nhiệm chi]]\n- Bổ sung [[>logic::Logic dữ liệu]] và [[>cau-hoi::Câu hỏi cần xác nhận]]', False),
+            ('2026-12-21', 'v.3', 'Bổ sung luồng chỉnh sửa yêu cầu tạm ứng:\n- [[>thong-bao-sua::Thông báo]] và [[>canh-bao-sua::cảnh báo]] khi OSA/ADMIN sửa yêu cầu trên CMS\n- [[>chan-du-lieu-cu::Chặn "Hoàn thành" khi dữ liệu trên app đã cũ]]\n- [[>doi-anh::Cho phép đổi ảnh ủy nhiệm chi tải nhầm]]\nPhần mới được bôi vàng', True),
+            ('2026-12-21', 'v.4', '[[>doi-anh::Đổi ảnh ủy nhiệm chi: Khóa khi Đề nghị thanh toán của đơn đã duyệt (Chờ thanh toán, Đã thanh toán)]]', True),
+            ('2026-12-22', 'v.5', 'OSA/ADMIN sửa được cả yêu cầu Đã tạm ứng trên CMS:\n- Bổ sung [[>thong-bao-sua::thông báo]] và [[>canh-bao-sua::cảnh báo]] cho trường hợp Đã tạm ứng', True),
+            ('2026-12-22', 'v.6', 'Gắn link trong Revision History: Ấn vào nội dung thay đổi → Tự cuộn xuống đúng mục', True),
         ]),
         reference(),
         permission(),

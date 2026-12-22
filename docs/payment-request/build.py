@@ -17,8 +17,18 @@ class Raw(str):
     pass
 
 
+ANCHOR = '<ac:structured-macro ac:name="anchor"><ac:parameter ac:name="">{}</ac:parameter></ac:structured-macro>'
+
+
+def anchors(s):
+    """[[#ten]] → điểm neo; [[>ten::chữ]] → link nhảy tới điểm neo trong cùng trang."""
+    s = re.sub(r'\[\[#([\w-]+)\]\]', lambda m: ANCHOR.format(m.group(1)), s)
+    return re.sub(r'\[\[(?:>|&gt;)([\w-]+)::(.+?)\]\]',
+                  r'<ac:link ac:anchor="\1"><ac:link-body>\2</ac:link-body></ac:link>', s)
+
+
 def fmt(s):
-    s = html.escape(s, quote=False)
+    s = anchors(html.escape(s, quote=False))
     s = re.sub(r'\{\{(.+?)\}\}', lambda m: f'<span style="{RED}">{m.group(1)}</span>', s)
     s = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', s)
     s = s.replace('[[ICON_EDIT]]', '<ac:image ac:thumbnail="true" ac:height="19"><ri:attachment ri:filename="image-2026-11-25_15-7-5.png" /></ac:image>')
@@ -932,7 +942,9 @@ def page_approve():
 
 
 if __name__ == '__main__':
-    for name, fn in [('tao-de-nghi-thanh-toan', page_create), ('duyet-thanh-toan', page_approve)]:
+    # tao-de-nghi-thanh-toan: từ v.6 (2026-12-22) trang được sửa trực tiếp trên Confluence.
+    # File .storage.xhtml là bản lưu từ trang thật, không sinh lại từ page_create để tránh mất chỉnh sửa.
+    for name, fn in [('duyet-thanh-toan', page_approve)]:
         path = os.path.join(HERE, f'{name}.storage.xhtml')
         with open(path, 'w', encoding='utf-8') as f:
             f.write(fn())

@@ -22,6 +22,7 @@ digraph AdvanceRequestFlow {
     s1_err    [label="Hiển thị lỗi dưới trường\nGiữ nguyên form\n→ Sửa lại, ấn \"Tạo mới\"", fillcolor="#FEE2E2", color="#DC2626"];
     s1_create [group=main, label="Tạo yêu cầu\nTrạng thái PENDING (Chờ xử lý)", fillcolor="#FEF3C7", color="#D97706"];
     s1_notify [group=main, label="Gửi thông báo cho\nNgười tạm ứng"];
+    s1_edit   [label="Sửa khi còn PENDING\n(sai tiền, sai ảnh)\n→ Thông báo lại Người tạm ứng", fillcolor="#FEF9C3", color="#CA8A04"];
     s1_cancel [label="Hủy khi còn PENDING\n→ CANCELLED (Đã hủy)", fillcolor="#F3F4F6", color="#9CA3AF", fontcolor="#4B5563"];
   }
 
@@ -35,6 +36,7 @@ digraph AdvanceRequestFlow {
     s2_dec    [label="Xử lý?", shape=diamond, style=filled, fillcolor="#FEF9C3", color="#CA8A04", margin="0.05,0.05"];
     s2_pay    [label="Chuyển khoản cho người nhận\n→ Ấn \"Hoàn thành\", upload ủy nhiệm chi"];
     s2_ok     [label="CONFIRMED (Đã tạm ứng)\nSố thực chi = Số yêu cầu", fillcolor="#DCFCE7", color="#16A34A"];
+    s2_edit   [label="OSA / ADMIN sửa trên CMS khi đơn chưa khóa\n(sai tiền, sai ủy nhiệm chi)\n→ Số thực chi tính theo số mới", fillcolor="#FEF9C3", color="#CA8A04"];
     s2_rej    [label="Ấn \"Từ chối\" → Chọn lý do\n→ REJECTED (Từ chối)", fillcolor="#FEE2E2", color="#DC2626"];
   }
 
@@ -66,6 +68,7 @@ digraph AdvanceRequestFlow {
   s1_valid -> s1_err    [label=" Không"];
   s1_valid -> s1_create [label=" Có"];
   s1_create -> s1_notify;
+  s1_create -> s1_edit [style=dashed, label=" Tùy chọn"];
   s1_create -> s1_cancel [style=dashed, label=" Tùy chọn"];
 
   s1_notify -> s2_recv [color="#2563EB", penwidth=1.4];
@@ -73,6 +76,7 @@ digraph AdvanceRequestFlow {
   s2_dec -> s2_pay [label=" Hoàn thành"];
   s2_dec -> s2_rej [label=" Từ chối"];
   s2_pay -> s2_ok;
+  s2_ok -> s2_edit [style=dashed, label=" Tùy chọn"];
 
   s2_ok -> s3_check [color="#EA580C", penwidth=1.4];
   s3_check -> s3_block  [label=" Có"];
