@@ -33,6 +33,17 @@ export type DemoOrderRow = {
   customer: { name: string; phone: string };
   vehicle: { plate: string; model: string };
   address: string;
+  /** "lat, lng" của vị trí sự cố */
+  coords?: string;
+  /** Vùng núi / Cao tốc / Đô thị */
+  locationType?: string;
+  /** Điểm kéo xe về và quãng đường kéo (dịch vụ kéo xe) */
+  towTo?: string;
+  towCoords?: string;
+  towKm?: number;
+  /** Mô tả sự cố */
+  description?: string;
+  vehicleInfo?: { brand: string; line: string; vin: string; payload: string; seats: string };
   partner: string;
   driver: { name: string; phone: string };
   updatedAt: string;
@@ -50,6 +61,15 @@ export type OrderDetailsNavState = {
   plate: string;
   address: string;
   mainService: string;
+  /** Tên gói; 'Không có' = đơn lẻ */
+  packageName?: string;
+  locationType?: string;
+  towTo?: string;
+  towCoords?: string;
+  towKm?: number;
+  coords?: string;
+  description?: string;
+  vehicleInfo?: { brand: string; line: string; vin: string; payload: string; seats: string };
   viewOnly?: boolean;
 };
 
@@ -133,7 +153,7 @@ const PAYMENT_BY_INDEX: OrderPaymentStatus[] = [
   'PAID',
 ];
 
-function statusToDisplay(id: string, label: string): OrderStatusDisplay {
+export function statusToDisplay(id: string, label: string): OrderStatusDisplay {
   switch (id) {
     case 'FINISH-COMPLETED':
       return {
@@ -224,14 +244,26 @@ export const DEMO_ORDERS: DemoOrderRow[] = STATUS_OPTIONS.flatMap((group) => gro
   (item, index) => buildDemoOrder(item.id, item.label, index)
 );
 
+/** Thông tin đơn chưa có (đơn vừa tạo, đang chờ khách cung cấp) */
+export const ORDER_EMPTY_VALUE = 'Chưa có';
+
 export function orderRowToNavState(order: DemoOrderRow): OrderDetailsNavState {
   return {
     orderId: order.orderId,
     portalStatusId: order.portalStatusId,
     customerName: order.customer.name,
     customerPhone: order.customer.phone,
-    plate: order.vehicle.plate,
-    address: order.address,
+    plate: order.vehicle.plate === ORDER_EMPTY_VALUE ? '' : order.vehicle.plate,
+    address: order.address === ORDER_EMPTY_VALUE ? '' : order.address,
     mainService: order.mainService,
+    /* Chỉ đơn tạo mới có vehicleInfo; đơn mẫu cũ giữ dữ liệu mặc định của màn chi tiết */
+    packageName: order.vehicleInfo ? order.packageUsage?.packageName ?? 'Không có' : undefined,
+    locationType: order.locationType,
+    towTo: order.towTo,
+    towCoords: order.towCoords,
+    towKm: order.towKm,
+    coords: order.coords,
+    description: order.description,
+    vehicleInfo: order.vehicleInfo,
   };
 }

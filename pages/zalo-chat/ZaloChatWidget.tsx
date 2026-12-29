@@ -17,6 +17,7 @@ import {
   Minus,
   Paperclip,
   Phone,
+  Pin,
   Plus,
   Quote,
   Search,
@@ -24,6 +25,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { orderRowToNavState } from '../../data/orderListDemoData';
 import { DEMO_ORDERS, QUICK_REPLIES, type ZaloMessage } from '../../data/zaloChatMockData';
 import {
   activateChatForOrder,
@@ -43,6 +45,7 @@ import {
   useZaloState,
   setMarkedUnread,
   permissionIn,
+  canTakeSession,
   canManageMembers,
 } from '../../data/zaloChatStore';
 import {
@@ -62,6 +65,7 @@ import {
   SessionDivider,
   TODAY,
   messagePreview,
+  pinnedPreview,
   orderStatusText,
   sendSelfMessage,
   titleCaseName,
@@ -69,6 +73,8 @@ import {
   SessionMembersStack,
   ViewOnlyNotice,
 } from './zaloChatShared';
+
+import { AI_LOCK_PLACEHOLDER, AiAlertBar, AiRowBadge, AiStatusBar, useAiReplying } from './zaloAiShared';
 
 type View = 'list' | 'chat' | 'new';
 
@@ -112,14 +118,20 @@ const ZaloChatWidget: React.FC = () => {
   /* Có phiên → theo thành viên phiên; không có phiên → theo phân bổ tài khoản */
   const permState = { sessions, members, conversations, accounts };
   const myConversations = conversations.filter(
-    (c) => permissionIn(c.id, CURRENT_STAFF, permState) && (activeSessionOf(c.id, sessions) || myAccountIds.includes(c.accountId)),
+    (c) => permissionIn(c.id, CURRENT_STAFF, permState) && (c.pinned || activeSessionOf(c.id, sessions) || myAccountIds.includes(c.accountId)),
   );
   const unreadTotal = myConversations.reduce((s, c) => s + c.unread, 0);
 
   const active = activeId ? conversations.find((c) => c.id === activeId) : undefined;
   const activeAccount = active ? accounts.find((a) => a.id === active.accountId) : undefined;
   const myPerm = active ? permissionIn(active.id, CURRENT_STAFF, permState) : null;
-  const canSend = activeAccount?.status === 'CONNECTED' && myPerm === 'CHAT';
+  const aiReplying = useAiReplying(activeId);
+  const canTake = active ? canTakeSession(active.id, CURRENT_STAFF, permState) : false;
+  /* OSA khác đã tiếp nhận → mình không còn thấy phiên, quay về danh sách */
+  useEffect(() => {
+    if (view === 'chat' && active && !myPerm) setView('list');
+  }, [view, active?.id, myPerm]); // eslint-disable-line react-hooks/exhaustive-deps
+  const canSend = activeAccount?.status === 'CONNECTED' && myPerm === 'CHAT' && !aiReplying;
   const activeMessages = useMemo(() => messages.filter((m) => m.conversationId === activeId && !m.deleted), [messages, activeId]);
   const lastSelfId = [...activeMessages].reverse().find((m) => m.isSelf && !m.system)?.msgId;
 
@@ -135,12 +147,14 @@ const ZaloChatWidget: React.FC = () => {
     const k = keyword.trim().toLowerCase();
     return myConversations.filter((c) => {
       /* Đang tìm kiếm → tìm trên cả 2 nhóm */
+      /* Nhóm ghim hiện ở cả 2 tab */
+      if (!k && c.pinned) return true;
       if (!k && (group === 'rescue') !== Boolean(activeSessionOf(c.id, sessions))) return false;
       if (onlyUnread && c.unread === 0 && !c.markedUnread) return false;
       if (k && !`${c.name} ${c.phone ?? ''} ${conversationOrderIds(c.id, sessions).join(' ')}`.toLowerCase().includes(k))
         return false;
       return true;
-    });
+    }).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   }, [myConversations, keyword, onlyUnread, sessions, group]);
 
   const activeSession = activeId ? activeSessionOf(activeId, sessions) : undefined;
@@ -177,6 +191,16 @@ const ZaloChatWidget: React.FC = () => {
     setActiveId(id);
     setView('chat');
     setQuoteMsg(null);
+  };
+
+  const openOrder = (orderId: string) => {
+    const o = DEMO_ORDERS.find((x) => x.orderId === orderId);
+    if (!o) return;
+    navigate('/details', { state: orderRowToNavState(o) });
+    /* Chuyển sang chat của khách để bấm Tiếp nhận ngay; không có chat xem được → thu gọn cho khỏi che đơn */
+    const ss = sessions.find((x) => x.orderId === orderId && x.status === 'ACTIVE');
+    if (ss && permissionIn(ss.conversationId, CURRENT_STAFF, permState)) openChat(ss.conversationId);
+    else setOpen(false);
   };
 
   const startNew = (prefill?: { phone: string; orderId?: string }) => {
@@ -284,7 +308,7 @@ const ZaloChatWidget: React.FC = () => {
         <Avatar name={c.name} src={c.avatarUrl} group={c.type === 'GROUP'} size="w-9 h-9" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <span className={`truncate text-[13px] ${isUnread ? 'font-bold text-gray-900' : 'font-medium text-gray-800'}`}>{c.name}</span>
+            <span className={`truncate text-[13px] ${isUnread ? 'font-bold text-gray-900' : 'font-medium text-gray-800'}`}>{c.pinned && <Pin size={11} className="inline mr-1 -mt-0.5 text-gray-400" aria-label="Đã ghim" />}{c.name}</span>
             <span className="shrink-0 text-[10px] text-gray-400 group-hover/row:invisible">{c.lastMessageAt}</span>
           </div>
           <div className="flex items-center justify-between gap-2">
@@ -294,7 +318,7 @@ const ZaloChatWidget: React.FC = () => {
               </span>
             ) : (
               <span className={`truncate text-[12px] ${isUnread ? 'text-gray-800 font-semibold' : 'text-gray-500'}`}>
-                {messagePreview(last) || 'Chưa có tin nhắn'}
+                {(c.pinned ? pinnedPreview(last) : messagePreview(last)) || 'Chưa có tin nhắn'}
               </span>
             )}
             {c.unread > 0 ? (
@@ -311,7 +335,10 @@ const ZaloChatWidget: React.FC = () => {
             if (c.movedTo) return <div className="mt-0.5 text-[11px] text-red-500">TK bị khóa · đã chuyển sang {c.movedTo.accountName}</div>;
             if (c.strangerBlocked)
               return (
-                <div className="mt-0.5 text-[11px] text-amber-600">Chặn tin người lạ{act ? ` · ${actIds}` : ''}</div>
+                <div className="mt-0.5 flex gap-1 text-[11px] text-amber-600">
+                  <span>Chặn tin người lạ{act ? ` · ${actIds}` : ''}</span>
+                  <AiRowBadge conversationId={c.id} />
+                </div>
               );
             if (act)
               return (
@@ -320,6 +347,7 @@ const ZaloChatWidget: React.FC = () => {
                     <span className="inline-block w-1.5 h-1.5 rounded-full bg-vetc-green mr-1 align-middle" />
                     {actIds}
                   </span>
+                  <AiRowBadge conversationId={c.id} />
                 </div>
               );
             return null;
@@ -444,7 +472,7 @@ const ZaloChatWidget: React.FC = () => {
 
           <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
             {listConversations.map((c) => row(c))}
-            {listConversations.length === 0 && (
+            {listConversations.every((c) => c.pinned && !keyword.trim()) && (
               <div className="p-8 text-center text-[13px] text-gray-400">
                 {keyword.trim() || onlyUnread
                   ? 'Không có hội thoại phù hợp'
@@ -494,6 +522,7 @@ const ZaloChatWidget: React.FC = () => {
             )}
           </div>
           )}
+          <AiAlertBar compact conversationId={active.id} phone={active.phone} readOnly={myPerm === 'VIEW'} />
 
           <div className="relative flex-1 min-h-0 flex flex-col">
           <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto no-scrollbar py-2 space-y-1 bg-[#E2E9F1] [&_.max-w-\[70\%\]]:max-w-[85%]">
@@ -525,7 +554,8 @@ const ZaloChatWidget: React.FC = () => {
                         textRef.current?.focus();
                       }}
                       peer={active.type === 'USER' ? { name: active.name, src: active.avatarUrl } : undefined}
-                      readOnly={myPerm !== 'CHAT'}
+                      readOnly={myPerm !== 'CHAT' || aiReplying}
+                      onOrderClick={active.pinned ? openOrder : undefined}
                     />
                   )}
                 </React.Fragment>
@@ -548,15 +578,17 @@ const ZaloChatWidget: React.FC = () => {
             ref={textRef}
             recipientName={active.name}
             disabled={!canSend}
-            disabledReason={activeAccount?.status === 'LOCKED' || myPerm !== 'CHAT' ? '' : 'Tài khoản Zalo mất kết nối, không thể gửi tin.'}
+            disabledPlaceholder={canTake && myPerm !== 'CHAT' ? (aiReplying ? 'AI đang trả lời' : 'Tiếp nhận phiên để nhập tin') : aiReplying ? AI_LOCK_PLACEHOLDER : undefined}
+            disabledReason={activeAccount?.status === 'LOCKED' || activeAccount?.status === 'CONNECTED' || myPerm !== 'CHAT' ? '' : 'Tài khoản Zalo mất kết nối, không thể gửi tin.'}
             quoteMsg={quoteMsg}
             onCancelQuote={() => setQuoteMsg(null)}
             onSend={send}
             notice={
               <>
-                {myPerm !== 'CHAT' && activeAccount?.status !== 'LOCKED' && <ViewOnlyNotice compact />}
+                {myPerm !== 'CHAT' && !canTake && activeAccount?.status !== 'LOCKED' && <ViewOnlyNotice compact />}
                 <AccountLockedNotice compact conversation={active} account={activeAccount} onOpen={openChat} />
                 {activeAccount?.status !== 'LOCKED' && <StrangerBlockedNotice conversation={active} accountName={activeAccount?.displayName} compact />}
+                <AiStatusBar compact conversationId={active.id} readOnly={myPerm === 'VIEW'} />
               </>
             }
           />

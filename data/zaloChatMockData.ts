@@ -1,4 +1,4 @@
-import { DEMO_ORDERS, type DemoOrderRow } from './orderListDemoData';
+import { DEMO_ORDERS, ORDER_EMPTY_VALUE, type DemoOrderRow } from './orderListDemoData';
 
 /* ------------------------------------------------------------------ */
 /* Tài khoản Zalo                                                      */
@@ -45,6 +45,11 @@ export type ZaloAccount = {
   assignedStaff: string[];
   /** Nhóm nhân viên ưu tiên khi phân bổ tự động (theo khu vực khách của tài khoản) */
   preferredTeams?: string[];
+  /** false = tắt Chat Bot AI riêng tài khoản này. Bỏ trống = bật */
+  aiEnabled?: boolean;
+  /** Lần bật/tắt AI gần nhất của tài khoản */
+  aiChangedAt?: string;
+  aiChangedBy?: string;
   note: string;
 };
 
@@ -125,6 +130,13 @@ export type ZaloAttachment = {
   duration?: string;
 };
 
+/** Kết quả AI kiểm tra ảnh khách gửi (chỉ nhân viên thấy, khách không thấy) */
+export type ZaloPhotoCheck = {
+  status: 'checking' | 'pass' | 'retake' | 'staff';
+  label?: string;
+  detail?: string;
+};
+
 export type ZaloMessage = {
   msgId: string;
   conversationId: string;
@@ -133,7 +145,12 @@ export type ZaloMessage = {
   senderName: string;
   /** Nhân viên RSA đã gửi tin (audit), chỉ có khi isSelf */
   sentByStaff?: string;
+  /** AI tự gửi theo kịch bản (khác với tin gửi ngoài CMS: không có sentByStaff) */
+  sentByAi?: boolean;
   text?: string;
+  /** Tin Vị trí: khách gửi Vị trí hiện tại, hoặc AI gửi địa điểm để khách xác nhận */
+  location?: { lat: number; lng: number; address: string };
+  photoCheck?: ZaloPhotoCheck;
   attachment?: ZaloAttachment;
   sticker?: string;
   link?: { url: string; title: string };
@@ -207,12 +224,34 @@ export type ZaloConversation = {
   friendRequestAt?: string;
   /** Khách đang soạn tin (listener "typing") */
   typing?: boolean;
+  /** Ghim đầu danh sách ở mọi tab, mọi nhân viên đều thấy */
+  pinned?: boolean;
+  /** AI đã chuyển OSA, chưa ai tiếp nhận → mọi nhân viên được phân bổ tài khoản đều thấy phiên */
+  waitingOsa?: boolean;
   /** Đánh dấu chưa đọc theo tài khoản Zalo (đồng bộ Zalo: addUnreadMark / removeUnreadMark / getUnreadMark) */
   markedUnread?: boolean;
   /** Tài khoản bị khóa → hội thoại đã chuyển sang tài khoản khác */
   movedTo?: { conversationId: string; accountName: string; at: string };
   /** Hội thoại tiếp nhận từ tài khoản bị khóa */
   movedFrom?: { conversationId: string; accountName: string };
+};
+
+/** Nhóm Zalo chung của mọi OSA, nhận tin báo đơn chờ tiếp nhận */
+export const OSA_GROUP_ID = 'cv-osa-group';
+
+/** Tin báo đơn cho nhóm Điều phối cứu hộ. Dòng chưa có thông tin để "—". */
+export const osaAssignText = (o: DemoOrderRow) => {
+  const v = (x?: string) => (x && x !== ORDER_EMPTY_VALUE ? x : '—');
+  const plate = o.vehicle.plate === ORDER_EMPTY_VALUE ? '' : o.vehicle.plate.replace(/[^0-9A-Za-zĐđ]/g, '');
+  return [
+    `- Biển số xe/Mã đơn: ${plate || '—'} / ${o.orderId}`,
+    `- Loại đơn: ${o.packageUsage ? 'Đơn gói' : 'Đơn lẻ'}`,
+    `- Loại sự cố: ${v(o.mainService.replace(/ \(.*\)$/, ''))}`,
+    `- Vị trí KH: ${v(o.address)}`,
+    `- Loại vị trí: ${v(o.locationType)}`,
+    `- Vị trí kéo đến: ${v(o.towTo)}`,
+    `- Khoảng cách: ${o.towKm ? `${o.towKm} km` : '—'}`,
+  ].join('\n');
 };
 
 const orderByPhone = (phone: string): DemoOrderRow | undefined =>
@@ -273,6 +312,19 @@ const BASE_CONVERSATIONS: ZaloConversation[] = [
     avatarUrl: 'https://randomuser.me/api/portraits/men/75.jpg',
     unread: 1,
     lastMessageAt: 'Hôm qua',
+  },
+  {
+    /* Nhóm chung của mọi OSA: hệ thống báo đơn chờ tiếp nhận vào đây */
+    id: OSA_GROUP_ID,
+    pinned: true,
+    accountId: 'za-1',
+    threadId: '9001122330001',
+    type: 'GROUP',
+    name: 'Điều phối cứu hộ',
+    avatarColor: 'bg-green-600',
+    unread: 0,
+    lastMessageAt: '09:29',
+    memberCount: 24,
   },
   {
     id: 'cv-4',
@@ -344,6 +396,12 @@ const BASE_MESSAGES: ZaloMessage[] = [
   { msgId: 'sys-3b', conversationId: 'cv-3', isSelf: true, senderName: 'Hệ thống', system: { kind: 'session_end', orderId: ORDER_C, by: 'osa_hn01', reason: 'Nhân viên kết thúc phiên' }, time: '22:45', date: YESTERDAY },
 
   /* cv-4 group */
+  ...['RS126020305', 'RS126020309'].flatMap((orderId, i): ZaloMessage[] => {
+    const o = DEMO_ORDERS.find((x) => x.orderId === orderId);
+    return o
+      ? [{ msgId: `m-osa-${i}`, conversationId: OSA_GROUP_ID, isSelf: true, senderName: 'VETC Cứu hộ - Miền Bắc', text: osaAssignText({ ...o, locationType: 'Đô thị' }), time: ['09:12', '09:29'][i], date: TODAY, status: 'sent' }]
+      : [];
+  }),
   { msgId: 'm-401', conversationId: 'cv-4', isSelf: false, senderName: 'Điều phối CARPLA', text: 'Đơn RS126020301 xe đã đến hiện trường', time: '07:40', date: TODAY },
   { msgId: 'm-402', conversationId: 'cv-4', isSelf: true, senderName: 'VETC Cứu hộ - Miền Bắc', sentByStaff: 'rsa_test1', text: 'Nhận thông tin, cảm ơn anh', time: '07:45', date: TODAY, status: 'sent' },
   { msgId: 'm-403', conversationId: 'cv-4', isSelf: false, senderName: 'Lái xe Nguyễn Văn Tài', attachment: { kind: 'image', name: 'hien-truong.jpg', previewColor: 'bg-amber-200' }, time: '07:58', date: TODAY },

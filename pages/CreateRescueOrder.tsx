@@ -36,6 +36,9 @@ import {
   VehicleRescuePackage,
   VehicleSearchResult,
 } from '../shared/VehiclePlateSearchModal';
+import { findDemoCustomer, type AiScenario } from '../data/zaloAiStore';
+import { ORDER_EMPTY_VALUE } from '../data/orderListDemoData';
+import { DemoCustomerMenu } from './zalo-chat/zaloAiShared';
 import WorkshopSelect from '../shared/WorkshopSelect';
 import SearchableCombobox from '../shared/SearchableCombobox';
 import {
@@ -280,6 +283,42 @@ const CreateRescueOrder: React.FC<CreateRescueOrderProps> = ({ data, onNext, onU
     return () => clearTimeout(timer);
   }, [description]);
 
+  const fillVehicleAndCustomer = (sc: AiScenario) => {
+    const plate = sc.vehicle.plate === ORDER_EMPTY_VALUE ? '' : sc.vehicle.plate;
+    setSearchPlate(plate);
+    setCustomerContact(sc.customer.name);
+    setPhoneContact(sc.customer.phone);
+    setPriorityPhoneFromSearch(null);
+    setCurrentHistory([]);
+    onUpdateCustomer({
+      name: sc.customer.name,
+      phone: sc.customer.phone,
+      plate,
+      vin: sc.vehicle.vin,
+      vehicleBrand: sc.vehicle.brand,
+      vehicleLine: sc.vehicle.line,
+      payload: sc.vehicle.payload,
+      seats: sc.vehicle.seats,
+      servicePackage: sc.packageName,
+    });
+    onUpdateAssistance({ rescueName: sc.customer.name, rescuePhone: sc.customer.phone });
+  };
+
+  /** Demo: khách gọi tổng đài, chưa rõ vị trí xe → vị trí để trống cho AI hỏi sau khi có đơn */
+  const fillDemoCustomer = (sc: AiScenario) => {
+    fillVehicleAndCustomer(sc);
+    onUpdateAssistance({ address: '', lat: '', lng: '' });
+    setLocationType('Đô thị');
+    setTowingDestination('');
+    setTowingLat('');
+    setTowingLng('');
+    setEstimatedDistance('');
+    setDescription(sc.description);
+    setSelectedServices([sc.service]);
+    onUpdateService({ description: sc.description, serviceIds: [sc.service] });
+    setSceneImages([]);
+  };
+
   const simulateSearch = (type: 'phone' | 'plate', phoneOverride?: string) => {
     setIsSearching(true);
     setShowHistory(false);
@@ -295,7 +334,11 @@ const CreateRescueOrder: React.FC<CreateRescueOrderProps> = ({ data, onNext, onU
       const isMockLegacyPhone = normalizedValue === '0960123123';
       const isPriorityPhone = type === 'phone' && isPriorityCustomerPhone(rawValue);
 
-      if (isPriorityPhone) {
+      const demoCustomer = findDemoCustomer(rawValue);
+
+      if (demoCustomer) {
+        fillVehicleAndCustomer(demoCustomer);
+      } else if (isPriorityPhone) {
         const customerName =
           normalizePhone(rawValue) === '0967419411' ? 'Vương Đăng Minh' : 'NGUYỄN VĂN A';
         setPriorityPhoneFromSearch(rawValue);
@@ -406,6 +449,15 @@ const CreateRescueOrder: React.FC<CreateRescueOrderProps> = ({ data, onNext, onU
 
     // Location type state
   const [locationType, setLocationType] = useState('Đô thị');
+  /* Đưa loại vị trí và điểm kéo về vào đơn (dùng cho tin báo nhóm Điều phối cứu hộ) */
+  useEffect(() => {
+    onUpdateAssistance({
+      locationType,
+      towTo: towingDestination.trim() || undefined,
+      towCoords: towingLat && towingLng ? `${towingLat}, ${towingLng}` : undefined,
+      towKm: Number(estimatedDistance.replace(',', '.')) || undefined,
+    });
+  }, [locationType, towingDestination, towingLat, towingLng, estimatedDistance]); // eslint-disable-line react-hooks/exhaustive-deps
   const [severityLevel, setSeverityLevel] = useState('Nhẹ');
   const [weather, setWeather] = useState('Bình thường');
 
@@ -419,7 +471,10 @@ const CreateRescueOrder: React.FC<CreateRescueOrderProps> = ({ data, onNext, onU
       <div className="flex-1 space-y-6 pb-24">
         {/* CỘT CHÍNH - FULL WIDTH */}
         <div className="space-y-6">
-            
+            <div className="flex justify-end -mb-3">
+              <DemoCustomerMenu onSelect={fillDemoCustomer} />
+            </div>
+
             {/* THÔNG TIN SỰ CỐ */}
             <div className="border rounded-lg shadow-sm bg-white text-left">
               <SectionHeader
@@ -961,7 +1016,7 @@ const CreateRescueOrder: React.FC<CreateRescueOrderProps> = ({ data, onNext, onU
         </div>
         <button 
           onClick={() => {
-            if (data.customer.phone && data.customer.phone !== '0960123123') {
+            if (data.customer.phone && data.customer.phone !== '0960123123' && !findDemoCustomer(data.customer.phone)) {
               setIsDuplicateWarningOpen(true);
             } else {
               onNext();

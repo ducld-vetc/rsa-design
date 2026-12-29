@@ -31,6 +31,9 @@ import { ZALO_STAFF, type DemoOrderRow, type ZaloAccount, type ZaloConversation,
 import { addSessionMembers, canManageMembers, removeSessionMember, sessionMembersOf, setSessionMemberPermission, type SessionPermission } from '../../data/zaloChatStore';
 import { addMessage, toggleReaction, deleteMessageForMe, recallMessage, simulateCustomerReply, dismissLockAlert, switchConversationAccount, messageOrderIds, useZaloState, isViewingConversation, nowTime, updateConversation, updateMessage, getZaloState } from '../../data/zaloChatStore';
 
+import { pauseAi } from '../../data/zaloAiStore';
+import { LocationCard, PhotoCheckNote } from './zaloAiShared';
+
 export { CURRENT_STAFF } from '../../data/zaloChatStore';
 import { CURRENT_STAFF } from '../../data/zaloChatStore';
 export const TODAY = (() => {
@@ -64,6 +67,12 @@ export const Avatar: React.FC<{ name: string; color?: string; src?: string; grou
   );
 };
 
+/** Dòng xem trước của nhóm ghim: hiện biển số / mã đơn vừa báo */
+export const pinnedPreview = (m?: ZaloMessage) => {
+  const order = m?.text?.match(/Mã đơn: (.+)/)?.[1];
+  return order ? `Đơn chờ nhận: ${order}` : messagePreview(m);
+};
+
 export const messagePreview = (m?: ZaloMessage) => {
   if (!m) return '';
   if (m.system) {
@@ -73,8 +82,9 @@ export const messagePreview = (m?: ZaloMessage) => {
       : `Kết thúc phiên đơn ${m.system.orderId}`;
   }
   if (m.recalled) return 'Tin nhắn đã được thu hồi';
-  const prefix = m.isSelf ? 'Bạn: ' : '';
+  const prefix = m.sentByAi ? 'AI: ' : m.isSelf ? 'Bạn: ' : '';
   if (m.text) return prefix + m.text;
+  if (m.location) return prefix + '[Vị trí]';
   if (m.attachment)
     return (
       prefix +
@@ -195,6 +205,18 @@ export const senderAvatarUrl = (name: string) => {
   return `https://randomuser.me/api/portraits/${SENDER_PHOTOS[h % SENDER_PHOTOS.length]}.jpg`;
 };
 
+/** Mã đơn trong tin → bấm để mở chi tiết đơn (nhóm Điều phối cứu hộ) */
+const textWithOrderLinks = (text: string, onOrderClick: (orderId: string) => void) =>
+  text.split(/(\bRS\d{6,}\b)/).map((part, i) =>
+    i % 2 ? (
+      <button key={i} type="button" onClick={() => onOrderClick(part)} title="Mở chi tiết đơn" className="font-semibold text-[#0068FF] hover:underline">
+        {part}
+      </button>
+    ) : (
+      part
+    ),
+  );
+
 export const MessageBubble: React.FC<{
   m: ZaloMessage;
   /** Tin đầu của người gửi trong chuỗi (nhóm) → hiện avatar + tên */
@@ -218,16 +240,19 @@ export const MessageBubble: React.FC<{
   failedGroup?: ZaloMessage[] | null;
   /** Thành viên quyền Xem: không trả lời, thả cảm xúc, thu hồi, gửi lại */
   readOnly?: boolean;
-}> = ({ m, showSender, isLastSelf, group = false, showMeta = true, runStart = false, onReply, onAction, peer, failedGroup, readOnly = false }) => {
+  /** Có → mã đơn trong tin bấm được */
+  onOrderClick?: (orderId: string) => void;
+}> = ({ m, onOrderClick, showSender, isLastSelf, group = false, showMeta = true, runStart = false, onReply, onAction, peer, failedGroup, readOnly = false }) => {
   const [menu, setMenu] = useState(false);
   const align = m.isSelf ? 'justify-end' : 'justify-start';
   const bubble = m.isSelf ? 'bg-[#E5EFFF] text-[#081C36] border border-[#C7E0FF]' : 'bg-white text-[#081C36] border border-white';
   /** Ảnh / file / link / sticker không kèm chữ → hiển thị trực tiếp, không bọc bong bóng */
-  const bare = !m.recalled && !m.text && !m.quote && Boolean(m.attachment || m.link || m.sticker);
+  const bare = !m.recalled && !m.text && !m.quote && Boolean(m.attachment || m.link || m.sticker || m.location);
   const showName = showSender && !m.isSelf && group;
 
   const meta = showMeta && (
     <div className={`text-[10px] text-gray-400 flex items-center gap-1 ${m.isSelf ? 'justify-end' : ''} ${bare ? 'mt-0.5 px-1' : 'mt-1'}`}>
+      {m.isSelf && m.sentByAi && <span className="font-semibold text-[#0068FF]">AI ·</span>}
       {m.isSelf && m.sentByStaff && <span>{m.sentByStaff} ·</span>}
       <span>{m.time}</span>
     </div>
@@ -235,6 +260,7 @@ export const MessageBubble: React.FC<{
 
   const media = (
     <>
+      {m.location && <LocationCard location={m.location} self={m.isSelf} />}
       {m.sticker && <span className="text-5xl leading-none">{m.sticker}</span>}
       {m.attachment?.kind === 'image' && m.attachment.url && (
         <img
@@ -308,6 +334,7 @@ export const MessageBubble: React.FC<{
     <div className={`flex flex-col ${m.isSelf ? 'items-end' : 'items-start'}`}>
       {showName && <span className="text-[12px] text-gray-500 mb-0.5 px-1">{m.senderName}</span>}
       {media}
+      {m.photoCheck && <PhotoCheckNote check={m.photoCheck} />}
       {meta}
     </div>
   ) : (
@@ -323,8 +350,8 @@ export const MessageBubble: React.FC<{
               <div className="line-clamp-2 text-gray-500">{m.quote.text}</div>
             </div>
           )}
-          {(m.attachment || m.link || m.sticker) && <div className="mb-1.5">{media}</div>}
-          {m.text && <div className="text-sm whitespace-pre-wrap break-words">{m.text}</div>}
+          {(m.attachment || m.link || m.sticker || m.location) && <div className="mb-1.5">{media}</div>}
+          {m.text && <div className="text-sm whitespace-pre-wrap break-words">{onOrderClick ? textWithOrderLinks(m.text, onOrderClick) : m.text}</div>}
         </>
       )}
       {meta}
@@ -466,6 +493,8 @@ export const sendSelfMessage = (
   partial: Partial<ZaloMessage>,
   quoteMsg: ZaloMessage | null,
 ) => {
+  /* Nhân viên tự nhắn → AI dừng, không trả lời chen vào */
+  pauseAi(conversation.id, `${CURRENT_STAFF} đang trả lời khách`);
   const msgId = `m-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   addMessage({
     msgId,
@@ -477,7 +506,7 @@ export const sendSelfMessage = (
     date: TODAY,
     status: 'sending',
     quote: quoteMsg
-      ? { senderName: quoteMsg.isSelf ? 'Bạn' : quoteMsg.senderName, text: messagePreview(quoteMsg).replace(/^Bạn: /, '') }
+      ? { senderName: quoteMsg.isSelf ? 'Bạn' : quoteMsg.senderName, text: messagePreview(quoteMsg).replace(/^(Bạn|AI): /, '') }
       : undefined,
     ...partial,
   });
@@ -638,6 +667,7 @@ export const isRunEnd = (list: ZaloMessage[], i: number) => {
   return !(
     next.isSelf === m.isSelf &&
     next.senderName === m.senderName &&
+    Boolean(next.sentByAi) === Boolean(m.sentByAi) &&
     next.date === m.date &&
     messageOrderIds(next).join() === messageOrderIds(m).join()
   );
@@ -675,14 +705,29 @@ export const useChatScroll = (
     const el = ref.current;
     if (!el) return;
     el.scrollTo({ top: el.scrollHeight });
+    /* Chỉ tính là đang xem tin cũ khi người dùng cuộn lên; đang cuộn dở xuống cuối thì không tính */
+    let lastTop = el.scrollTop;
     const onScroll = () => {
-      const isAway = el.scrollHeight - el.scrollTop - el.clientHeight > 150;
+      const far = el.scrollHeight - el.scrollTop - el.clientHeight > 150;
+      const isAway = far && (awayRef.current || el.scrollTop < lastTop);
+      lastTop = el.scrollTop;
       awayRef.current = isAway;
       setAway(isAway);
       if (!isAway) setNewCount(0);
     };
+    /* Ảnh tải xong hoặc khung tin đổi chiều cao (hiện thêm cảnh báo) → vẫn giữ ở cuối */
+    const keepBottom = () => {
+      if (!awayRef.current) el.scrollTo({ top: el.scrollHeight });
+    };
+    const observer = new ResizeObserver(keepBottom);
+    observer.observe(el);
     el.addEventListener('scroll', onScroll);
-    return () => el.removeEventListener('scroll', onScroll);
+    el.addEventListener('load', keepBottom, true);
+    return () => {
+      observer.disconnect();
+      el.removeEventListener('scroll', onScroll);
+      el.removeEventListener('load', keepBottom, true);
+    };
   }, [convKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -972,7 +1017,7 @@ export const SessionMembersModal: React.FC<{ conversationId: string | null; onCl
                   )}
                 </div>
                 <div className="text-[11px] text-gray-400 truncate">
-                  {m.staff} · {m.isOwner ? `Mở phiên lúc ${m.addedAt}` : `Thêm bởi ${m.addedBy} · ${m.addedAt}`}
+                  {m.staff} · {m.isOwner ? `Chủ phiên từ ${m.addedAt}` : `Thêm bởi ${m.addedBy} · ${m.addedAt}`}
                 </div>
               </div>
               {manage && !m.isOwner ? (

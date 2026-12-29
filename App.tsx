@@ -60,6 +60,8 @@ import { ShiftConfigProvider } from './context/ShiftConfigContext';
 import ZaloChat from './pages/zalo-chat/ZaloChat';
 import ZaloAccountManagement from './pages/zalo-chat/ZaloAccountManagement';
 import ZaloChatWidget from './pages/zalo-chat/ZaloChatWidget';
+import { createRescueOrder } from './data/zaloAiStore';
+import { orderRowToNavState } from './data/orderListDemoData';
 
 const initialData: FormData = {
   orderId: '',
@@ -83,7 +85,11 @@ const initialData: FormData = {
     city: 'Hà Nội',
     district: 'Quận Long Biên',
     ward: 'P.Long Biên',
-    note: ''
+    note: '',
+    locationType: undefined as string | undefined,
+    towTo: undefined as string | undefined,
+    towCoords: undefined as string | undefined,
+    towKm: undefined as number | undefined,
   },
   service: {
     serviceIds: ['Xe hết pin', 'Kích bình ắc quy', 'Đâm, lật, tai nạn'],
@@ -169,13 +175,6 @@ const App: React.FC = () => {
 
   const currentStep = getStepFromPath(location.pathname);
 
-  const generateOrderId = (plate: string) => {
-    const date = new Date();
-    const dateStr = date.toISOString().slice(2, 10).replace(/-/g, '');
-    const random = Math.floor(1000 + Math.random() * 9000);
-    return `RS-${plate.replace(/\W/g, '')}-${dateStr}-${random}`;
-  };
-
   const updateCustomerData = (updates: Partial<typeof formData.customer>) => {
     setFormData(prev => ({
       ...prev,
@@ -251,8 +250,31 @@ const App: React.FC = () => {
     const path = location.pathname;
 
     if (path === '/create' || path === '/') {
-      const newOrderId = formData.orderId || generateOrderId(formData.customer.plate);
-      setFormData(prev => ({ ...prev, orderId: newOrderId }));
+      /* Tạo đơn trước, sau đó AI mới nhắn Zalo cho khách từ đơn này */
+      const { customer, assistance, service } = formData;
+      const order = createRescueOrder({
+        name: customer.name,
+        phone: customer.phone,
+        plate: customer.plate,
+        model: `${customer.vehicleBrand} ${customer.vehicleLine}`.trim(),
+        vehicleInfo: {
+          brand: customer.vehicleBrand,
+          line: customer.vehicleLine,
+          vin: customer.vin,
+          payload: customer.payload,
+          seats: customer.seats,
+        },
+        packageName: customer.servicePackage,
+        service: service.serviceIds[0] ?? '',
+        address: assistance.address,
+        coords: assistance.lat && assistance.lng ? `${assistance.lat}, ${assistance.lng}` : undefined,
+        description: service.description,
+        locationType: assistance.locationType,
+        towTo: assistance.towTo,
+        towCoords: assistance.towCoords,
+        towKm: assistance.towKm,
+      });
+      setFormData(prev => ({ ...prev, orderId: order.orderId }));
 
       // TODO Keep for next phase
       // const hasNoPackage = formData.customer.servicePackage === "Không có";
@@ -262,7 +284,7 @@ const App: React.FC = () => {
       // } else {
       //   navigate(hasNoPackage ? '/payment' : '/searching');
       // }
-      navigate('/details');
+      navigate('/details', { state: orderRowToNavState(order) });
     } else if (path === '/payment') {
       if (role === 'OSA') {
         navigate('/searching');

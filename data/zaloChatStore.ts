@@ -578,6 +578,39 @@ export const sessionMembersOf = (conversationId: string, sessions = state.sessio
 
 export const sessionOwnerOf = (conversationId: string) => sessionMembersOf(conversationId).find((m) => m.isOwner)?.staff;
 
+/** Phiên đang chờ tiếp nhận: AI đã chuyển OSA hoặc phiên chưa có chủ; nhân viên được phân bổ tài khoản Zalo nhận được */
+export const canTakeSession = (
+  conversationId: string,
+  staff = CURRENT_STAFF,
+  st: Pick<ZaloState, 'sessions' | 'members' | 'conversations' | 'accounts'> = state,
+) => {
+  const conv = st.conversations.find((c) => c.id === conversationId);
+  if (!conv || !activeSessionOf(conversationId, st.sessions)) return false;
+  const hasOwner = sessionMembersOf(conversationId, st.sessions, st.members).some((m) => m.isOwner);
+  if (hasOwner && !conv.waitingOsa) return false;
+  return Boolean(st.accounts.find((a) => a.id === conv.accountId)?.assignedStaff.includes(staff));
+};
+
+/** Ai bấm Tiếp nhận trước → thành chủ phiên; chủ cũ ở lại phiên với quyền Chat */
+export const takeSession = (conversationId: string, staff = CURRENT_STAFF) => {
+  const ss = activeSessionOf(conversationId);
+  if (!ss || !canTakeSession(conversationId, staff)) return false;
+  const key = sessionKeyOf(ss);
+  const at = nowDateTime();
+  setZaloState((prev) => ({
+    ...prev,
+    conversations: prev.conversations.map((c) => (c.id === conversationId ? { ...c, waitingOsa: false } : c)),
+    members: [
+      ...prev.members
+        .filter((m) => !(m.sessionKey === key && m.staff === staff))
+        .map((m) => (m.sessionKey === key && m.isOwner ? { ...m, isOwner: false } : m)),
+      { sessionKey: key, staff, permission: 'CHAT' as const, isOwner: true, addedBy: staff, addedAt: at },
+    ],
+  }));
+  notice(conversationId, `${staff} đã tiếp nhận, là chủ phiên`, staff);
+  return true;
+};
+
 /** Quyền của nhân viên trên hội thoại: CHAT / VIEW / null (không thấy) */
 export const permissionIn = (
   conversationId: string,
@@ -589,10 +622,13 @@ export const permissionIn = (
   if (activeSessionOf(conversationId, st.sessions)) {
     const me = sessionMembersOf(conversationId, st.sessions, st.members).find((m) => m.staff === staff);
     if (me) return me.permission;
+    /* Phiên đang chờ OSA hoặc chưa có chủ (đơn từ app) → người được phân bổ tài khoản thấy để tiếp nhận */
+    if (canTakeSession(conversationId, staff, st)) return 'VIEW';
     return staff === CURRENT_STAFF && CURRENT_IS_ADMIN ? 'VIEW' : null;
   }
   const acc = st.accounts.find((a) => a.id === conv.accountId);
-  return acc?.assignedStaff.includes(staff) ? 'CHAT' : null;
+  /* Nhóm ghim: mọi nhân viên đều thấy, người được phân bổ tài khoản mới nhắn được */
+  return acc?.assignedStaff.includes(staff) ? 'CHAT' : conv.pinned ? 'VIEW' : null;
 };
 
 export const canChatIn = (conversationId: string, staff = CURRENT_STAFF) => permissionIn(conversationId, staff) === 'CHAT';

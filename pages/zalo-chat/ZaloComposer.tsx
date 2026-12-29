@@ -12,6 +12,8 @@ type Props = {
   recipientName: string;
   disabled?: boolean;
   disabledReason?: string;
+  /** Chữ trong ô nhập khi bị khóa */
+  disabledPlaceholder?: string;
   quoteMsg: ZaloMessage | null;
   onCancelQuote: () => void;
   onSend: (partial: Partial<ZaloMessage>) => void;
@@ -34,7 +36,7 @@ const fmtSize = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1
  * - Nút mở rộng: ô nhập cao hơn để soát tin dài (Enter xuống dòng, Ctrl/⌘+Enter gửi)
  */
 const ZaloComposer = forwardRef<ZaloComposerHandle, Props>(
-  ({ recipientName, disabled, disabledReason, quoteMsg, onCancelQuote, onSend, compact, notice }, ref) => {
+  ({ recipientName, disabled, disabledReason, disabledPlaceholder, quoteMsg, onCancelQuote, onSend, compact, notice }, ref) => {
     const [draft, setDraft] = useState('');
     const [panel, setPanel] = useState<null | 'sticker' | 'emoji' | 'quick'>(null);
     const [quickIndex, setQuickIndex] = useState(0);
@@ -365,7 +367,7 @@ const ZaloComposer = forwardRef<ZaloComposerHandle, Props>(
             rows={1}
             placeholder={
               disabled
-                ? 'Không thể gửi tin'
+                ? disabledPlaceholder ?? 'Không thể gửi tin'
                 : pending.length
                 ? 'Thêm nội dung kèm theo (không bắt buộc)'
                 : `Nhập /, tin nhắn tới ${recipientName}`

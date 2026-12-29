@@ -57,6 +57,9 @@ import {
   X
 } from 'lucide-react';
 import { MessageCircle as ZaloChatIcon } from 'lucide-react';
+import { lockAiForOrder, useAiOfOrder } from '../data/zaloAiStore';
+import { DEMO_ORDERS, orderRowToNavState } from '../data/orderListDemoData';
+import { AiOrderBar } from './zalo-chat/zaloAiShared';
 import { activateChatForOrder, isOrderTerminal, setOrderContext } from '../data/zaloChatStore';
 import ImageUploadSection from '../shared/ImageUploadSection';
 import RescueVehicleCameraSection from '../shared/RescueVehicleCameraSection';
@@ -1391,6 +1394,7 @@ const GuestOrderDetails: React.FC<{
   const [otherServicePrice, setOtherServicePrice] = useState('');
   const otherServiceOptions = getActiveIncidentalFeeOptions();
   const [incidentDescription, setIncidentDescription] = useState(
+      (useLocation().state as OrderDetailsNavState | null)?.description ??
       '- Hiện tượng: Xe không đề được, đề yếu.\n' +
       '- Khả năng di chuyển: Không di chuyển được.\n' +
       '- Dấu hiệu bất thường: Không có mùi khét, không rò rỉ.\n' +
@@ -1401,7 +1405,9 @@ const GuestOrderDetails: React.FC<{
   const [isAiApplied, setIsAiApplied] = useState(false);
   const [isAiProcessing, setIsAiProcessing] = useState(false);
   const [customerType, setCustomerType] = useState('Cá nhân');
-  const [selectedPackage, setSelectedPackage] = useState('Gói cơ bản 10 dịch vụ');
+  const [selectedPackage, setSelectedPackage] = useState(
+    (useLocation().state as OrderDetailsNavState | null)?.packageName ?? 'Gói cơ bản 10 dịch vụ'
+  );
   const [isPackageModalOpen, setIsPackageModalOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -1425,17 +1431,17 @@ const GuestOrderDetails: React.FC<{
   const [stateFindStation, setStateFindStation] = useState<'search' | 'list'>('search');
 
   // Location type state
-  const [locationType, setLocationType] = useState('Đô thị');
+  const [locationType, setLocationType] = useState(navState?.locationType ?? 'Đô thị');
 
   // Rescue Info State
   const [partnerName, setPartnerName] = useState('CARPLA - CARPLA SERVICE');
   const [stationName, setStationName] = useState('Carpla Service - CN Hà Nội');
   const [rescueVehicleType, setRescueVehicleType] = useState('Xe kéo cẩu');
   const [rescueLicensePlate, setRescueLicensePlate] = useState('30G-888.88');
-  const [rescueDistance, setRescueDistance] = useState('8');
-  const committedRescueDistanceRef = useRef('8');
-  const [towingDestination, setTowingDestination] = useState('Ngõ 119 Hồ Đắc Di, Khu tập thể Nam Đồng, Phường Kim Liên, Quận Đống Đa, Thành phố Hà Nội, 11415, Việt Nam');
-  const [towingCoords, setTowingCoords] = useState('21.01088443501316, 105.82813622447911');
+  const [rescueDistance, setRescueDistance] = useState(navState?.vehicleInfo ? String(navState.towKm ?? 0) : '8');
+  const committedRescueDistanceRef = useRef(navState?.vehicleInfo ? String(navState.towKm ?? 0) : '8');
+  const [towingDestination, setTowingDestination] = useState(navState?.vehicleInfo ? navState.towTo ?? '' : 'Ngõ 119 Hồ Đắc Di, Khu tập thể Nam Đồng, Phường Kim Liên, Quận Đống Đa, Thành phố Hà Nội, 11415, Việt Nam');
+  const [towingCoords, setTowingCoords] = useState(navState?.vehicleInfo ? navState.towCoords ?? '' : '21.01088443501316, 105.82813622447911');
   const [workshopStation, setWorkshopStation] = useState('Carpla Service Thái Bình');
   const [workshopStations, setWorkshopStations] = useState<WorkshopStation[]>(INITIAL_WORKSHOP_STATIONS);
   const [estimatedDistance, setEstimatedDistance] = useState('2.37');
@@ -1654,7 +1660,8 @@ const GuestOrderDetails: React.FC<{
     return { rows: mapBreakdownLinesToRows(breakdown.lines), snapshot: breakdown.snapshot };
   };
 
-  const initialFeeBundle = buildInitialFeeRows();
+  /* Đơn vừa tạo: chưa có phí, chờ AI thu thập xong rồi tính theo bảng giá */
+  const initialFeeBundle = navState?.vehicleInfo ? { rows: [], snapshot: null } : buildInitialFeeRows();
   const [adjustmentRows, setAdjustmentRows] = useState<AdjustmentRow[]>(initialFeeBundle.rows);
   const [feeSnapshot, setFeeSnapshot] = useState<FeeSnapshot | null>(initialFeeBundle.snapshot);
   const [customerTotalOverride, setCustomerTotalOverride] = useState<string | null>(null);
@@ -1696,12 +1703,12 @@ const GuestOrderDetails: React.FC<{
   const [customerName, setCustomerName] = useState(navState?.customerName ?? 'Vương Đăng Minh');
   const [customerPhone, setCustomerPhone] = useState(navState?.customerPhone ?? '0967419411');
   const [vehiclePlate, setVehiclePlate] = useState(navState?.plate ?? '29E366666');
-  const [vehicleVin, setVehicleVin] = useState('R7C2X9M4A8');
-  const [vehicleBrand, setVehicleBrand] = useState('Toyota');
-  const [vehicleModel, setVehicleModel] = useState('Sedan');
-  const [vehicleLoadTons, setVehicleLoadTons] = useState('1');
-  const [vehicleSeats, setVehicleSeats] = useState('5');
-  const [vehicleType, setVehicleType] = useState('Xe chở hàng');
+  const [vehicleVin, setVehicleVin] = useState(navState?.vehicleInfo?.vin ?? 'R7C2X9M4A8');
+  const [vehicleBrand, setVehicleBrand] = useState(navState?.vehicleInfo?.brand ?? 'Toyota');
+  const [vehicleModel, setVehicleModel] = useState(navState?.vehicleInfo?.line ?? 'Sedan');
+  const [vehicleLoadTons, setVehicleLoadTons] = useState(navState?.vehicleInfo?.payload ?? '1');
+  const [vehicleSeats, setVehicleSeats] = useState(navState?.vehicleInfo?.seats ?? '5');
+  const [vehicleType, setVehicleType] = useState(navState?.vehicleInfo ? 'Xe chở người' : 'Xe chở hàng');
   const [isVehicleSearchOpen, setIsVehicleSearchOpen] = useState(false);
   const [vehicleLookupMode, setVehicleLookupMode] = useState<'plate' | 'vin' | 'auto'>('plate');
   const [vehicleLookupQuery, setVehicleLookupQuery] = useState('');
@@ -1750,7 +1757,7 @@ const GuestOrderDetails: React.FC<{
     }
     setIsVehicleSearchOpen(false);
   };
-  const [mapCoords, setMapCoords] = useState("21.0277350565601, 105.827792697257");
+  const [mapCoords, setMapCoords] = useState(navState?.coords ?? (navState && !navState.address ? "" : "21.0277350565601, 105.827792697257"));
 
   // Cancellation States
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
@@ -1892,6 +1899,64 @@ const GuestOrderDetails: React.FC<{
     setVehiclePlate(navState.plate);
     setMapAddress(navState.address);
   }, [navState]);
+
+  /* AI ghi thông tin khách nhắn Zalo vào đơn → cập nhật ngay trên màn này.
+     Chỉ nạp trường vừa đổi, không đè các trường nhân viên đang sửa. */
+  const aiOfOrder = useAiOfOrder(displayOrderId);
+  const seenAiChangesRef = useRef(new Set<string>());
+  useEffect(() => {
+    const row = DEMO_ORDERS.find((o) => o.orderId === displayOrderId);
+    if (!aiOfOrder || !row) return;
+    const current = orderRowToNavState(row);
+    aiOfOrder.changes.forEach((ch) => {
+      const key = `${ch.id}-${ch.undoneBy ?? ''}`;
+      if (seenAiChangesRef.current.has(key)) return;
+      seenAiChangesRef.current.add(key);
+      if (ch.field === 'location') {
+        setMapAddress(current.address);
+        setMapCoords(current.coords ?? '');
+      }
+      if (ch.field === 'towTo') {
+        setTowingDestination(current.towTo ?? '');
+        setTowingCoords(current.towCoords ?? '');
+        setRescueDistance(String(current.towKm ?? 0));
+        committedRescueDistanceRef.current = String(current.towKm ?? 0);
+      }
+      if (ch.field === 'plate') setVehiclePlate(current.plate);
+      if (ch.field === 'description') setIncidentDescription(current.description ?? '');
+      if (ch.imageUrl)
+        setSceneImages(aiOfOrder.changes.filter((x) => x.imageUrl && !x.undoneBy).map((x) => x.imageUrl as string));
+    });
+  }, [aiOfOrder, displayOrderId]);
+  const hasZaloImages = Boolean(aiOfOrder?.changes.some((x) => x.imageUrl && !x.undoneBy));
+
+  /* Chi phí AI đã báo khách → đưa vào Thông tin phí, dùng đúng kết quả của bộ tính phí */
+  const aiBreakdown = aiOfOrder?.quote?.breakdown;
+  useEffect(() => {
+    if (!aiBreakdown) return;
+    setAdjustmentRows(mapBreakdownLinesToRows(aiBreakdown.lines));
+    setFeeSnapshot(aiBreakdown.snapshot);
+  }, [aiBreakdown]);
+
+  /* Khách báo đang ở cao tốc → cập nhật Loại vị trí */
+  const aiUrgent = aiOfOrder?.urgent;
+  useEffect(() => {
+    const type = aiUrgent && DEMO_ORDERS.find((o) => o.orderId === displayOrderId)?.locationType;
+    if (type) setLocationType(type);
+  }, [aiUrgent, displayOrderId]);
+
+  /* Hệ thống chuyển Điều phối / OSA bấm Tiếp nhận → cập nhật trạng thái trên màn này */
+  const aiStatus = aiOfOrder?.status;
+  useEffect(() => {
+    if (aiStatus !== 'DISPATCHED' && aiStatus !== 'DONE') return;
+    const row = DEMO_ORDERS.find((o) => o.orderId === displayOrderId);
+    if (row && row.portalStatusId !== 'WAITING_CONFIRM') setCurrentStatus(row.portalStatusId);
+  }, [aiStatus, displayOrderId]);
+
+  /* Đơn qua bước Chờ xác nhận → AI dừng, không ghi vào đơn nữa */
+  useEffect(() => {
+    if (currentStatus !== 'WAITING_CONFIRM') lockAiForOrder(displayOrderId);
+  }, [currentStatus, displayOrderId]);
 
   /* Cho widget Chat Zalo biết đơn & khách đang mở */
   useEffect(() => {
@@ -2043,7 +2108,7 @@ const GuestOrderDetails: React.FC<{
   const depositRequiredAmount = Math.max(0, DEPOSIT_AMOUNT - depositSuccess);
   const depositUnallocated = Math.max(0, DEPOSIT_AMOUNT - depositAllocated);
   const remainingUnallocated = Math.max(0, remainingAmount - remainingPending);
-  const orderPaymentStatus = resolveOrderPaymentStatus(
+  const orderPaymentStatus = navState?.vehicleInfo ? 'PENDING' : resolveOrderPaymentStatus(
     individualCustomerPrice,
     paidAmount,
     DEPOSIT_AMOUNT,
@@ -2931,6 +2996,8 @@ const GuestOrderDetails: React.FC<{
               ) : null}
             </div>
           </div>
+
+          <AiOrderBar orderId={displayOrderId} onOpenChat={handleActivateZaloChat} readOnly={viewOnly} />
 
           {/* Tab Navigation Bar */}
           {viewMode === 'tabs' || viewMode === 'list' && (
@@ -4348,7 +4415,7 @@ const GuestOrderDetails: React.FC<{
                   readOnly={!isEditing}
                   sceneImages={sceneImages}
                   sceneBadge={<CustomerUpdatedBadge compact updated={isCustomerUpdated} />}
-                  sceneCustomerMarked={isCustomerUpdated}
+                  sceneCustomerMarked={isCustomerUpdated || hasZaloImages}
                 />
               </div>
             </div>

@@ -126,6 +126,23 @@ const EXTRA_CUSTOMERS: CustomerRecord[] = [
 
 /** Mẫu đối chiếu từ dev-rsa: customer, package_purchase, rescue_order_v2. Lịch sử chi tiết lấy 3 dòng gần nhất cho nhóm khách đầu. */
 export const INITIAL_CUSTOMERS: CustomerRecord[] = [
+  /* Khách demo đủ luồng: Tạo đơn → AI nhắn Zalo → thông tin về đơn */
+  {
+    customerId: 40770,
+    ecomCustomerId: null,
+    name: 'Nguyễn Hoàng Long',
+    phone: '0918220100',
+    email: null,
+    address: 'Cầu Giấy, Hà Nội',
+    customerTiering: null,
+    createdAt: '01/07/2026 09:12',
+    purchaseCount: 1,
+    rescueCount: 0,
+    purchases: [
+      { purchaseCode: 'RS32607010018', status: '1', packageName: 'Gói cơ bản 10 dịch vụ', finalPrice: 299000, activatedAt: '01/07/2026', expiredAt: '30/06/2027', plate: '30H-268.19', role: 'buyer_owner', voucherCode: null },
+    ],
+    rescues: [],
+  },
   {
     customerId: 55,
     ecomCustomerId: 'OWNER-001',

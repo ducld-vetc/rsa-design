@@ -5,6 +5,7 @@ import {
   FileSpreadsheet,
   SlidersHorizontal,
   AlertTriangle,
+  Bot,
   CheckCircle2,
   ChevronDown,
   CircleSlash,
@@ -53,6 +54,7 @@ import {
   updateAccount,
   useZaloState,
 } from '../../data/zaloChatStore';
+import { runningAiOf, setAiEnabled, useAiSwitch, useZaloAi } from '../../data/zaloAiStore';
 import { DEFAULT_AUTO_ASSIGN, planAutoAssign, type AutoAssignMode, type AutoAssignOptions } from '../../data/zaloAutoAssign';
 
 export const ZaloStatusBadge: React.FC<{ status: ZaloAccountStatus }> = ({ status }) => {
@@ -639,6 +641,99 @@ const CreateAccountDialog: React.FC<{ open: boolean; onClose: () => void; onCrea
 };
 
 /* ------------------------------------------------------------------ */
+/* Bật / tắt Chat Bot AI                                               */
+/* ------------------------------------------------------------------ */
+const Switch: React.FC<{ checked: boolean; onChange: () => void; label: string; disabled?: boolean; title?: string }> = ({
+  checked,
+  onChange,
+  label,
+  disabled,
+  title,
+}) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    title={title}
+    disabled={disabled}
+    onClick={onChange}
+    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vetc-green disabled:cursor-not-allowed disabled:opacity-40 ${
+      checked ? 'bg-vetc-green' : 'bg-gray-300'
+    }`}
+  >
+    <span className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
+  </button>
+);
+
+/** target: null = đóng · 'ALL' = tắt chung · tài khoản = tắt riêng */
+const TurnOffAiDialog: React.FC<{ target: 'ALL' | ZaloAccount | null; onClose: () => void; onSaved: (message: string) => void }> = ({
+  target,
+  onClose,
+  onSaved,
+}) => {
+  const all = useZaloAi();
+  const [stopNow, setStopNow] = useState(false);
+  useEffect(() => setStopNow(false), [target]);
+  if (!target) return null;
+  const account = target === 'ALL' ? undefined : target;
+  const running = runningAiOf(all, account?.id).length;
+  const option = (value: boolean, title: string, desc: string) => (
+    <label className={`block cursor-pointer rounded border px-3 py-2 ${stopNow === value ? 'border-vetc-green bg-green-50/60' : 'border-gray-200'}`}>
+      <span className="flex items-center gap-2 text-sm font-bold text-gray-800">
+        <input type="radio" name="ai-running" checked={stopNow === value} onChange={() => setStopNow(value)} className="accent-[#00A859]" />
+        {title}
+      </span>
+      <span className="block text-xs text-gray-500 mt-0.5 pl-5">{desc}</span>
+    </label>
+  );
+  return (
+    <Dialog
+      open
+      width="max-w-lg"
+      title="Tắt Chat Bot AI"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={outlineBtnClass}>
+            <span>Hủy</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAiEnabled(false, account?.id, stopNow);
+              onSaved(
+                `Đã tắt Chat Bot AI ${account ? `của ${account.displayName}` : 'trên mọi tài khoản'}.${
+                  stopNow && running ? ` ${running} hội thoại đã chuyển OSA.` : ''
+                }`,
+              );
+              onClose();
+            }}
+            className={primaryBtnClass}
+          >
+            <span>Tắt AI</span>
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-sm text-gray-700">
+        <p>
+          Áp dụng cho <b>{account ? account.displayName : 'mọi tài khoản Zalo'}</b>. Đơn mới sẽ chuyển thẳng cho OSA và báo vào nhóm Điều phối cứu
+          hộ, AI không nhắn khách.
+        </p>
+        {running > 0 && (
+          <div className="space-y-2">
+            <div className="font-bold text-gray-800">AI đang trả lời {running} hội thoại</div>
+            {option(false, 'Để AI làm nốt', 'AI hỏi xong các hội thoại này rồi mới nghỉ.')}
+            {option(true, 'Chuyển OSA ngay', 'AI dừng luôn, báo khách sẽ có người gọi lại.')}
+          </div>
+        )}
+      </div>
+    </Dialog>
+  );
+};
+
+/* ------------------------------------------------------------------ */
 /* Trang chính                                                         */
 /* ------------------------------------------------------------------ */
 type QuickField = 'name' | 'phone' | 'staff';
@@ -855,6 +950,10 @@ const ZaloAccountManagement: React.FC = () => {
   const [assignTarget, setAssignTarget] = useState<ZaloAccount | null>(null);
   const [autoOpen, setAutoOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const aiSwitch = useAiSwitch();
+  const aiAll = useZaloAi();
+  const aiRunning = runningAiOf(aiAll).length;
+  const [aiOffTarget, setAiOffTarget] = useState<'ALL' | ZaloAccount | null>(null);
   const [checkingIds, setCheckingIds] = useState<string[]>([]);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -940,6 +1039,29 @@ const ZaloAccountManagement: React.FC = () => {
         </div>
       )}
 
+      <div className="flex items-center gap-3 rounded border border-gray-200 bg-white px-3 py-2.5">
+        <Bot size={18} className={`shrink-0 ${aiSwitch.enabled ? 'text-vetc-green' : 'text-gray-400'}`} />
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-bold text-gray-800">Chat Bot AI: {aiSwitch.enabled ? 'Đang bật' : 'Đang tắt'}</div>
+          <div className="text-xs text-gray-500">
+            {aiSwitch.enabled
+              ? 'Có đơn mới, AI tự nhắn khách để lấy thông tin. Tắt riêng từng tài khoản ở cột Chat Bot AI.'
+              : 'Đơn mới chuyển thẳng cho OSA, AI không nhắn khách.'}
+            {aiRunning > 0 && ` AI đang ${aiSwitch.enabled ? 'trả lời' : 'làm nốt'} ${aiRunning} hội thoại.`}
+            {aiSwitch.changedAt && ` ${aiSwitch.enabled ? 'Bật' : 'Tắt'} bởi ${aiSwitch.changedBy} lúc ${aiSwitch.changedAt}.`}
+          </div>
+        </div>
+        <Switch
+          checked={aiSwitch.enabled}
+          label="Chat Bot AI cho mọi tài khoản"
+          onChange={() => {
+            if (aiSwitch.enabled) return setAiOffTarget('ALL');
+            setAiEnabled(true);
+            setNotice({ type: 'success', text: 'Đã bật Chat Bot AI. Áp dụng cho đơn tạo từ bây giờ.' });
+          }}
+        />
+      </div>
+
       <div className="flex flex-wrap items-center gap-2">
         <CombinedSearchBar
           field={draftField}
@@ -986,7 +1108,7 @@ const ZaloAccountManagement: React.FC = () => {
       <div className="border rounded-lg shadow-sm bg-white w-full min-w-0 overflow-hidden">
         <div className="bg-vetc-green text-white px-4 py-2 font-bold text-sm uppercase tracking-wide">Danh sách tài khoản Zalo</div>
         <div className="w-full overflow-x-auto overscroll-x-contain custom-scrollbar">
-          <table className="w-full text-xs border-separate border-spacing-0 min-w-[1100px]">
+          <table className="w-full text-xs border-separate border-spacing-0 min-w-[1200px]">
             <thead>
               <tr className="bg-gray-50 border-b text-gray-600">
                 <th className="px-3 py-2 text-center w-10 font-bold border-r">
@@ -996,6 +1118,7 @@ const ZaloAccountManagement: React.FC = () => {
                 <th className="px-3 py-2 text-center w-28 font-bold border-r">Thao tác</th>
                 <th className="px-3 py-2 text-left font-bold border-r min-w-[220px]">Tài khoản Zalo</th>
                 <th className="px-3 py-2 text-center font-bold border-r w-32">Trạng thái</th>
+                <th className="px-3 py-2 text-center font-bold border-r w-28">Chat Bot AI</th>
                 <th className="px-3 py-2 text-left font-bold border-r min-w-[200px]">Lý do mất kết nối</th>
                 <th className="px-3 py-2 text-left font-bold border-r min-w-[220px]">Nhân viên được phân bổ</th>
                 <th className="px-3 py-2 text-left font-bold border-r w-32">Kết nối gần nhất</th>
@@ -1052,6 +1175,26 @@ const ZaloAccountManagement: React.FC = () => {
                     <td className="px-3 py-2 border-r text-center">
                       <ZaloStatusBadge status={a.status} />
                     </td>
+                    <td className="px-3 py-2 border-r text-center">
+                      <Switch
+                        checked={a.aiEnabled !== false}
+                        disabled={!aiSwitch.enabled}
+                        label={`Chat Bot AI của ${a.displayName}`}
+                        title={
+                          !aiSwitch.enabled
+                            ? 'Chat Bot AI đang tắt chung'
+                            : a.aiChangedAt && `${a.aiEnabled === false ? 'Tắt' : 'Bật'} bởi ${a.aiChangedBy} lúc ${a.aiChangedAt}`
+                        }
+                        onChange={() => {
+                          if (a.aiEnabled !== false) return setAiOffTarget(a);
+                          setAiEnabled(true, a.id);
+                          setNotice({ type: 'success', text: `Đã bật Chat Bot AI của ${a.displayName}.` });
+                        }}
+                      />
+                      <div className="mt-0.5 text-[11px] text-gray-500">
+                        {!aiSwitch.enabled ? 'Tắt chung' : a.aiEnabled === false ? 'Tắt' : 'Bật'}
+                      </div>
+                    </td>
                     <td className="px-3 py-2 border-r text-gray-600">
                       {a.status === 'LOCKED' ? (
                         <>
@@ -1105,7 +1248,7 @@ const ZaloAccountManagement: React.FC = () => {
               })}
               {paginated.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="px-4 py-8 text-center text-gray-400">
+                  <td colSpan={11} className="px-4 py-8 text-center text-gray-400">
                     Không có tài khoản phù hợp.
                   </td>
                 </tr>
@@ -1245,6 +1388,7 @@ const ZaloAccountManagement: React.FC = () => {
         onClose={() => setAssignTarget(null)}
         onSaved={(text) => setNotice({ type: 'success', text })}
       />
+      <TurnOffAiDialog target={aiOffTarget} onClose={() => setAiOffTarget(null)} onSaved={(text) => setNotice({ type: 'success', text })} />
       <AutoAssignDialog open={autoOpen} onClose={() => setAutoOpen(false)} onSaved={(text) => setNotice({ type: 'success', text })} />
       <CreateAccountDialog
         open={creating}

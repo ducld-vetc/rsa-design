@@ -21,6 +21,12 @@ export interface AssistanceInfo {
   district: string;
   ward: string;
   note: string;
+  /** Vùng núi / Cao tốc / Đô thị */
+  locationType?: string;
+  /** Điểm kéo về nhân viên nhập ở màn Tạo đơn */
+  towTo?: string;
+  towCoords?: string;
+  towKm?: number;
 }
 
 export interface ServiceSelection {
