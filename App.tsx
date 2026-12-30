@@ -56,6 +56,8 @@ import RescueServiceList from './pages/rescue-service/RescueServiceList';
 import { RescueServiceCreate, RescueServiceEdit, RescueServiceView } from './pages/rescue-service/RescueServiceForm';
 import RescuePackageList from './pages/rescue-package/RescuePackageList';
 import { RescuePackageCreate, RescuePackageEdit, RescuePackageView } from './pages/rescue-package/RescuePackageForm';
+import PartnerCorporateList from './pages/rescue-partner-admin/PartnerCorporateList';
+import { PartnerCorporateCreate, PartnerCorporateEdit, PartnerCorporateView } from './pages/rescue-partner-admin/PartnerCorporateForm';
 import { ShiftConfigProvider } from './context/ShiftConfigContext';
 import ZaloChat from './pages/zalo-chat/ZaloChat';
 import ZaloAccountManagement from './pages/zalo-chat/ZaloAccountManagement';
@@ -131,6 +133,7 @@ const App: React.FC = () => {
     if (path.includes('/zalo-chat')) return Step.ZALO_CHAT;
     if (path.includes('/admin/rescue-providers')) return Step.RESCUE_PROVIDER_MANAGEMENT;
     if (path.includes('/admin/rescue-stations')) return Step.RESCUE_STATION_ADMIN;
+    if (path.includes('/admin/partner-corporates')) return Step.PARTNER_CORPORATE_MANAGEMENT;
     if (path.includes('/admin/rescue-services')) return Step.SERVICE_MANAGEMENT;
     if (path.includes('/admin/rescue-packages')) return Step.PACKAGE_CATALOG;
     if (path.includes('/partner/vehicles')) return Step.PARTNER_VEHICLES;
@@ -490,6 +493,7 @@ const App: React.FC = () => {
     Step.PARTNER_ORG,
     Step.RESCUE_PROVIDER_MANAGEMENT,
     Step.RESCUE_STATION_ADMIN,
+    Step.PARTNER_CORPORATE_MANAGEMENT,
     Step.SERVICE_MANAGEMENT,
     Step.PACKAGE_CATALOG,
     Step.ZALO_CHAT,
@@ -593,6 +597,13 @@ const App: React.FC = () => {
         return ['Quản trị hệ thống', 'Quản lý đối tác cứu hộ', 'Xem chi tiết điểm dịch vụ'];
       }
       return ['Quản trị hệ thống', 'Quản lý đối tác cứu hộ', 'Trạm cứu hộ'];
+    }
+    if (currentStep === Step.PARTNER_CORPORATE_MANAGEMENT) {
+      const base = ['Quản trị hệ thống', 'Quản lý đối tác cứu hộ'];
+      if (location.pathname.endsWith('/new')) return [...base, 'Thêm mới doanh nghiệp'];
+      if (location.pathname.endsWith('/edit')) return [...base, 'Chỉnh sửa doanh nghiệp'];
+      if (location.pathname.match(/\/admin\/partner-corporates\/[^/]+$/)) return [...base, 'Xem chi tiết doanh nghiệp'];
+      return [...base, 'Doanh nghiệp (Provider)'];
     }
     if (currentStep === Step.SERVICE_MANAGEMENT) {
       if (location.pathname.endsWith('/admin/rescue-services/new')) {
@@ -888,6 +899,10 @@ const App: React.FC = () => {
                 <Route path="/admin/rescue-stations/:id/edit" element={<RescueStationAdminEdit />} />
                 <Route path="/admin/rescue-stations/:id" element={<RescueStationAdminView />} />
                 <Route path="/admin/rescue-stations" element={<RescueStationAdminList />} />
+                <Route path="/admin/partner-corporates/new" element={<PartnerCorporateCreate />} />
+                <Route path="/admin/partner-corporates/:id/edit" element={<PartnerCorporateEdit />} />
+                <Route path="/admin/partner-corporates/:id" element={<PartnerCorporateView />} />
+                <Route path="/admin/partner-corporates" element={<PartnerCorporateList />} />
                 <Route path="/admin/rescue-services/new" element={<RescueServiceCreate />} />
                 <Route path="/admin/rescue-services/:id/edit" element={<RescueServiceEdit />} />
                 <Route path="/admin/rescue-services/:id" element={<RescueServiceView />} />

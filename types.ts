@@ -139,6 +139,7 @@ export enum Step {
   INVOICE_IMPORT = 63,
   ZALO_CHAT = 64,
   ZALO_ACCOUNT_MANAGEMENT = 65,
+  PARTNER_CORPORATE_MANAGEMENT = 66,
 }
 
 export interface MonitoringOrder {

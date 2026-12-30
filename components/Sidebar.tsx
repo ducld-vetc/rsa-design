@@ -119,7 +119,9 @@ const Sidebar: React.FC<SidebarProps> = ({
     currentStep === Step.PARTNER_VEHICLES || currentStep === Step.PARTNER_TOOL_CONFIG;
 
   const isPartnerAdminActive =
-    currentStep === Step.RESCUE_PROVIDER_MANAGEMENT || currentStep === Step.RESCUE_STATION_ADMIN;
+    currentStep === Step.RESCUE_PROVIDER_MANAGEMENT ||
+    currentStep === Step.RESCUE_STATION_ADMIN ||
+    currentStep === Step.PARTNER_CORPORATE_MANAGEMENT;
 
   const navPartnerItem = (step: Step, path: string, label: string, Icon: typeof Car) => (
     <div
@@ -279,6 +281,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   <div className="mt-0.5 ml-3 border-l border-gray-200 pl-2 space-y-0.5">
                     {navPartnerItem(Step.RESCUE_PROVIDER_MANAGEMENT, '/admin/rescue-providers', 'Đối tác cứu hộ', Store)}
                     {navPartnerItem(Step.RESCUE_STATION_ADMIN, '/admin/rescue-stations', 'Trạm cứu hộ', Building2)}
+                    {navPartnerItem(Step.PARTNER_CORPORATE_MANAGEMENT, '/admin/partner-corporates', 'Doanh nghiệp (Provider)', Briefcase)}
                   </div>
                 )}
               </div>

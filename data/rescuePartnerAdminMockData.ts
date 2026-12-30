@@ -830,7 +830,7 @@ export const MOCK_STATION_STAFF: StationStaffRecord[] = [
 export const getStaffByStationId = (stationId: string): StationStaffRecord[] =>
   MOCK_STATION_STAFF.filter((s) => s.stationId === stationId);
 
-const adminNowStamp = () => {
+export const adminNowStamp = () => {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} - ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;

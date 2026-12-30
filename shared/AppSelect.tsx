@@ -21,6 +21,8 @@ interface AppSelectProps {
   searchable?: boolean;
   searchPlaceholder?: string;
   title?: string;
+  id?: string;
+  ariaLabel?: string;
 }
 
 const EMPTY_VALUE = '__APP_SELECT_EMPTY__';
@@ -37,6 +39,8 @@ const SearchableAppSelect: React.FC<AppSelectProps> = ({
   className = '',
   searchPlaceholder = 'Tìm kiếm...',
   title,
+  id,
+  ariaLabel,
 }) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -105,6 +109,8 @@ const SearchableAppSelect: React.FC<AppSelectProps> = ({
     <div className="relative min-w-0" ref={rootRef}>
       <button
         ref={triggerRef}
+        id={id}
+        aria-label={ariaLabel}
         type="button"
         disabled={disabled}
         aria-expanded={open}
@@ -205,6 +211,8 @@ const RadixAppSelect: React.FC<AppSelectProps> = ({
   createLabel,
   onCreate,
   title,
+  id,
+  ariaLabel,
 }) => {
   const isCreatable = Boolean(createLabel && onCreate && !disabled);
   const [open, setOpen] = useState(false);
@@ -217,6 +225,8 @@ const RadixAppSelect: React.FC<AppSelectProps> = ({
       {...(isCreatable ? { open, onOpenChange: setOpen } : {})}
     >
       <Select.Trigger
+        id={id}
+        aria-label={ariaLabel}
         title={title}
         className={`${TRIGGER_CLASS} data-[placeholder]:text-gray-400 [&>span]:min-w-0 [&>span]:flex-1 [&>span]:truncate [&>span]:text-left ${className}`}
       >

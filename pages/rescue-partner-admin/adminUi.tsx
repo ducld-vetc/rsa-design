@@ -1,7 +1,7 @@
 import React from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import AppMultiSelect from '../../shared/AppMultiSelect';
-import type { AppSelectOption } from '../../shared/AppSelect';
+import AppSelect, { type AppSelectOption } from '../../shared/AppSelect';
 import type { PartnerStatus } from '../../data/rescuePartnerAdminMockData';
 
 export const PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
@@ -33,19 +33,14 @@ export function CombinedSearchBar<T extends string>({
 
   return (
     <div className="flex h-[34px] min-w-0 flex-1 items-center overflow-hidden rounded-lg border border-gray-200 bg-white focus-within:border-vetc-green">
-      <div className="relative h-full w-[148px] shrink-0">
-        <select
+      <div className="h-full w-[148px] shrink-0">
+        <AppSelect
           value={field}
-          onChange={(e) => onFieldChange(e.target.value as T)}
-          className="h-full w-full cursor-pointer appearance-none bg-transparent pl-3 pr-7 text-sm text-gray-700 outline-none"
-        >
-          {options.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown size={14} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-400" />
+          options={options}
+          onChange={(next) => next && onFieldChange(next as T)}
+          ariaLabel="Tìm kiếm theo"
+          className="!h-full !rounded-none !border-0 !bg-transparent"
+        />
       </div>
       <div className="h-5 w-px shrink-0 bg-gray-200" />
       <div className="relative flex h-full min-w-0 flex-1 items-center">
@@ -105,6 +100,27 @@ export const FieldLabel: React.FC<{ children: React.ReactNode; required?: boolea
       </>
     ) : null}
   </label>
+);
+
+const CLEAR_VALUE = '__CLEAR__';
+
+/** AppSelect cho ô không bắt buộc: khi đã chọn, dòng đầu danh sách dùng để quay về giá trị rỗng */
+export const ClearableSelect: React.FC<{
+  id?: string;
+  value: string;
+  options: AppSelectOption[];
+  emptyLabel: string;
+  disabled?: boolean;
+  onChange: (value: string) => void;
+}> = ({ id, value, options, emptyLabel, disabled, onChange }) => (
+  <AppSelect
+    id={id}
+    value={value}
+    options={value ? [{ value: CLEAR_VALUE, label: emptyLabel }, ...options] : options}
+    placeholder={emptyLabel}
+    disabled={disabled}
+    onChange={(next) => onChange(next === CLEAR_VALUE ? '' : next)}
+  />
 );
 
 export const TagMultiSelect: React.FC<{
@@ -269,19 +285,13 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
             <ChevronRight size={16} />
           </button>
         </div>
-        <div className="relative">
-          <select
-            value={pageSize}
-            onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            className="appearance-none border border-gray-200 rounded pl-3 pr-8 py-1.5 text-sm text-gray-600 bg-white outline-none focus:border-vetc-green cursor-pointer"
-          >
-            {PAGE_SIZE_OPTIONS.map((size) => (
-              <option key={size} value={size}>
-                {size} / page
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+        <div className="w-28">
+          <AppSelect
+            value={String(pageSize)}
+            options={PAGE_SIZE_OPTIONS.map((size) => ({ value: String(size), label: `${size} / page` }))}
+            onChange={(next) => next && onPageSizeChange(Number(next))}
+            ariaLabel="Số dòng mỗi trang"
+          />
         </div>
         <div className="flex items-center gap-2 text-sm text-gray-600">
           <span>Go to</span>
@@ -301,6 +311,11 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
 
 export const primaryBtnClass =
   'flex items-center space-x-2 bg-vetc-green text-white px-5 py-2 rounded font-bold text-sm hover:bg-green-700 transition-all shadow-sm';
+/** Nút trên thanh tìm kiếm một dòng, giống màn Đề nghị thanh toán */
+export const compactPrimaryBtnClass =
+  'inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded bg-vetc-green px-3 text-xs font-bold text-white hover:bg-green-700';
+export const compactOutlineBtnClass =
+  'inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded border border-gray-200 bg-white px-3 text-xs font-bold text-gray-600 hover:border-vetc-green hover:text-vetc-green disabled:cursor-not-allowed disabled:opacity-40';
 export const outlineBtnClass =
   'flex items-center space-x-2 bg-white text-gray-600 border border-gray-200 px-4 py-2 rounded font-bold text-sm hover:border-vetc-green hover:text-vetc-green transition-all';
 
