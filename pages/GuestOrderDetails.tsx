@@ -4710,6 +4710,7 @@ const GuestOrderDetails: React.FC<{
             <div className="border rounded-lg shadow-sm bg-white overflow-hidden text-left">
               <SectionHeader title="Cuộc gọi ra của OSA" number={11} icon={<PhoneOutgoing size={18} />} />
               <OsaOutboundCallSection
+                orderId={displayOrderId}
                 statusId={currentStatus}
                 customerName={customerName}
                 customerPhone={customerPhone}

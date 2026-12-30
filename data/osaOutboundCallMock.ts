@@ -4,7 +4,7 @@ import { actionLogStage } from './rescueOrderActionLogMock';
 export type OutboundCallTarget = 'customer' | 'driver';
 
 /** Trạng thái cuộc gọi theo mã tổng đài trả về */
-export type OutboundCallResult = 'ANSWERED' | 'NO_ANSWER' | 'BUSY' | 'UNKNOWN';
+export type OutboundCallResult = 'ANSWERED' | 'NO_ANSWER' | 'BUSY' | 'REJECTED' | 'FAILED' | 'UNKNOWN';
 
 export type OutboundCall = {
   id: string;
@@ -24,6 +24,7 @@ export type OutboundCall = {
 };
 
 type CallContext = {
+  orderId?: string;
   customerName: string;
   customerPhone: string;
   driverName: string;
@@ -31,12 +32,31 @@ type CallContext = {
 };
 
 // Bản ghi âm mẫu, dùng chung với màn Giám sát cứu hộ
-const DEMO_CALL_AUDIO = 'https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3';
+export const DEMO_CALL_AUDIO = 'https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3';
+
+const DEMO_AGENTS = [
+  { agent: 'rsa_test1', extension: '1021' },
+  { agent: 'hieund2', extension: '1022' },
+  { agent: 'osa_demo1', extension: '1023' },
+  { agent: 'osa_demo2', extension: '1024' },
+  { agent: 'osa_demo3', extension: '1025' },
+];
+
+/** Đơn mẫu trên danh sách lệch nhau vài phút và khác OSA, để một OSA không gọi hai cuộc cùng lúc */
+const demoOrderNo = (orderId = '') => Number(/^RS1260203(\d{2})$/.exec(orderId)?.[1] ?? 0);
+
+const shiftMinutes = (stamp: string, minutes: number) => {
+  const [date, time] = stamp.split(' ');
+  const [h, m] = time.split(':').map(Number);
+  const total = h * 60 + m + minutes;
+  return `${date} ${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+};
 
 /** Mock cuộc gọi ra của OSA theo đơn, mới nhất trước. Thay bằng dữ liệu tổng đài khi có API. */
 export function buildOsaOutboundCalls(statusId: string, ctx: CallContext): OutboundCall[] {
   const { stage } = actionLogStage(statusId);
-  const agent = { agent: 'rsa_test1', extension: '1021' };
+  const orderNo = demoOrderNo(ctx.orderId);
+  const agent = DEMO_AGENTS[orderNo % DEMO_AGENTS.length];
   const customer = { target: 'customer' as const, calleeName: ctx.customerName, calleePhone: ctx.customerPhone };
   const driver = { target: 'driver' as const, calleeName: ctx.driverName, calleePhone: ctx.driverPhone };
 
@@ -54,6 +74,14 @@ export function buildOsaOutboundCalls(statusId: string, ctx: CallContext): Outbo
       result: 'BUSY', durationSec: 0, minStage: 5,
     },
     {
+      id: 'call-8', startedAt: '02/02/2026 14:21', ...agent, ...driver,
+      result: 'REJECTED', durationSec: 0, minStage: 5,
+    },
+    {
+      id: 'call-7', startedAt: '02/02/2026 14:19', ...agent, ...driver,
+      result: 'FAILED', durationSec: 0, minStage: 5,
+    },
+    {
       id: 'call-3', startedAt: '02/02/2026 14:18', ...agent, ...driver,
       result: 'UNKNOWN', durationSec: 0, minStage: 5,
     },
@@ -67,5 +95,7 @@ export function buildOsaOutboundCalls(statusId: string, ctx: CallContext): Outbo
     },
   ];
 
-  return calls.filter((call) => call.minStage <= stage);
+  return calls
+    .filter((call) => call.minStage <= stage)
+    .map((call) => ({ ...call, startedAt: shiftMinutes(call.startedAt, orderNo) }));
 }

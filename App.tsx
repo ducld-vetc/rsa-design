@@ -60,6 +60,7 @@ import { DEMO_LOGIN_PARTNER_ID } from './data/partnerCorporateMockData';
 import PartnerCorporateList from './pages/rescue-partner-admin/PartnerCorporateList';
 import { PartnerCorporateCreate, PartnerCorporateEdit, PartnerCorporateView } from './pages/rescue-partner-admin/PartnerCorporateForm';
 import { ShiftConfigProvider } from './context/ShiftConfigContext';
+import CallLookup from './pages/CallLookup';
 import ZaloChat from './pages/zalo-chat/ZaloChat';
 import ZaloAccountManagement from './pages/zalo-chat/ZaloAccountManagement';
 import ZaloChatWidget from './pages/zalo-chat/ZaloChatWidget';
@@ -134,6 +135,7 @@ const App: React.FC = () => {
   const getStepFromPath = (path: string): Step => {
     if (path.includes('/admin/zalo-accounts')) return Step.ZALO_ACCOUNT_MANAGEMENT;
     if (path.includes('/zalo-chat')) return Step.ZALO_CHAT;
+    if (path.includes('/call-lookup')) return Step.CALL_LOOKUP;
     if (path.includes('/admin/rescue-providers')) return Step.RESCUE_PROVIDER_MANAGEMENT;
     if (path.includes('/admin/rescue-stations')) return Step.RESCUE_STATION_ADMIN;
     if (path.includes('/admin/partner-corporates')) return Step.PARTNER_CORPORATE_MANAGEMENT;
@@ -500,12 +502,14 @@ const App: React.FC = () => {
     Step.SERVICE_MANAGEMENT,
     Step.PACKAGE_CATALOG,
     Step.ZALO_CHAT,
+    Step.CALL_LOOKUP,
     Step.ZALO_ACCOUNT_MANAGEMENT,
   ];
   
   const isStepperVisible = !hideStepperSteps.includes(currentStep);
 
   const getBreadcrumbLabels = () => {
+    if (currentStep === Step.CALL_LOOKUP) return ['Chăm sóc khách hàng', 'Tra cứu cuộc gọi'];
     if (currentStep === Step.ZALO_CHAT) return ['Chăm sóc khách hàng', 'Chat Zalo'];
     if (currentStep === Step.ZALO_ACCOUNT_MANAGEMENT) return ['Quản trị hệ thống', 'Quản lý tài khoản Zalo'];
     if (currentStep === Step.RSA_DASHBOARD) return ['Giám sát cứu hộ', 'Tổng quan'];
@@ -655,6 +659,7 @@ const App: React.FC = () => {
     <div className="flex h-screen w-full min-w-0 overflow-hidden bg-gray-100">
       <Sidebar 
         isOpen={isSidebarOpen} 
+        canLookupCalls={role === 'ADMIN'}
         onNavigateRsaDashboard={handleNavigateToRsaDashboard}
         onNavigateRescueSupervision={handleNavigateToRescueSupervision}
         onNavigateSupporting={handleNavigateToSupporting}
@@ -914,6 +919,13 @@ const App: React.FC = () => {
                 <Route path="/admin/rescue-packages/:id/edit" element={<RescuePackageEdit />} />
                 <Route path="/admin/rescue-packages/:id" element={<RescuePackageView />} />
                 <Route path="/admin/rescue-packages" element={<RescuePackageList />} />
+                <Route path="/call-lookup" element={
+                  role === 'ADMIN' ? (
+                    <CallLookup onViewOrder={handleViewDetails} />
+                  ) : (
+                    <p className="py-10 text-center text-sm text-gray-500">Chỉ quyền ADMIN được tra cứu cuộc gọi.</p>
+                  )
+                } />
                 <Route path="/zalo-chat" element={<ZaloChat />} />
                 <Route path="/admin/zalo-accounts" element={<ZaloAccountManagement />} />
               </Routes>
