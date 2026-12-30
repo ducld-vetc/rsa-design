@@ -257,7 +257,7 @@ const PartnerCorporateForm: React.FC<FormProps> = ({ mode, partnerId }) => {
               />
             )}
           </Field>
-          {textField('corporateCode', 'Mã KHDN (corporate_code)', { placeholder: 'Nhập mã KHDN' })}
+          {textField('corporateCode', 'Mã KHDN', { placeholder: 'Nhập mã KHDN' })}
         </div>
       </Card>
 

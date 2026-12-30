@@ -103,6 +103,10 @@ def convert(src):
             flush()
             out.append(f'<h1>{inline(ln[2:])}</h1>')
             i += 1
+        elif ln.startswith('## '):
+            flush()
+            out.append(f'<h2>{inline(ln[3:])}</h2>')
+            i += 1
         elif ln.startswith('|'):
             flush()
             rows = []

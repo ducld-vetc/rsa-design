@@ -2,183 +2,120 @@
 
 | Date time | Version | Created by | Description | Author by |
 | --- | --- | --- | --- | --- |
-| 2026-12-30 | v.1 | Hung Ngo Quang (HO.RSA) | Khởi tạo tài liệu<br>[[>man-hinh-danh-sach::Màn hình Danh sách doanh nghiệp]]<br>[[>man-hinh-form::Màn hình Thêm mới / Chỉnh sửa / Xem chi tiết]] | Hung Ngo Quang (HO.RSA) |
-| 2026-12-30 | v.2 | Hung Ngo Quang (HO.RSA) | Mã doanh nghiệp tự sinh và duy nhất, kiểm tra trùng theo cặp MST và đối tác<br>Mỗi doanh nghiệp chỉ thuộc 1 đối tác<br>[[>trung-mst::Nhiều đối tác khai báo cùng một doanh nghiệp]]<br>[[>goc-nhin-doi-tac::Góc nhìn của user đối tác]]<br>[[>du-lieu::Thay đổi dữ liệu]] | Hung Ngo Quang (HO.RSA) |
+| 2026-12-30 | v.1 | Hung Ngo Quang (HO.RSA) | Khởi tạo tài liệu | Hung Ngo Quang (HO.RSA) |
 
 # Reference
 
-| File name | Link |
+| Name | Link |
 | --- | --- |
+| Design | <https://rsa-design-pi.vercel.app/#/admin/partner-corporates> |
 | Bổ sung thêm luồng Doanh nghiệp, Bảo lãnh lên Provider | <https://tasks.vetc.com.vn/browse/RSA-4850> |
-| Prototype CMS Admin | rsa-design:<br>- pages/rescue-partner-admin/PartnerCorporateList.tsx<br>- pages/rescue-partner-admin/PartnerCorporateForm.tsx<br>- data/partnerCorporateMockData.ts |
 
-# Mô tả chung
+# Overview
 
-Cho phép quản lý danh sách **khách hàng doanh nghiệp của đối tác cứu hộ** (bảng partner_corporate) trên CMS Admin: Thêm mới, Xem, Chỉnh sửa, Xóa, Ngừng hoạt động.
-
-Hiện tại danh sách này do kỹ thuật nạp trực tiếp vào DB, chưa có màn hình quản lý (RSA-4850 ghi là Out of scope).
-
-- Vị trí: Quản trị hệ thống → Quản lý đối tác cứu hộ → **Doanh nghiệp (Provider)**
-- Doanh nghiệp gắn theo **đối tác cứu hộ**, không gắn theo trạm
-- Mỗi doanh nghiệp chỉ thuộc **1 đối tác**, một đối tác có nhiều doanh nghiệp
-- Nhận diện doanh nghiệp theo **Mã doanh nghiệp**: Hệ thống tự sinh, duy nhất, không sửa được
-- Kiểm tra trùng theo **cặp Mã số thuế và đối tác** (tax_code, partner_id): Một đối tác không có 2 doanh nghiệp cùng MST, khác đối tác thì được
-
-Phân biệt với màn hình "Quản lý doanh nghiệp" đang có:
-
-| Màn hình | Bảng dữ liệu | Đối tượng | Dùng cho đơn |
-| --- | --- | --- | --- |
-| Quản lý doanh nghiệp | corporate_customer | Khách doanh nghiệp của VETC | INTERNAL |
-| Doanh nghiệp (Provider) | partner_corporate | Khách doanh nghiệp của đối tác cứu hộ | EXTERNAL |
-
-# [[#trung-mst]]Nhiều đối tác khai báo cùng một doanh nghiệp
-
-VD: Đối tác A đã tạo doanh nghiệp X, sau đó đối tác B cũng tạo doanh nghiệp X.
-
-- Hệ thống tạo doanh nghiệp mới cho B với mã riêng, dù trùng tên hoặc MST với doanh nghiệp của A, vì khác đối tác
-- Doanh nghiệp của A và của B độc lập. Sửa, ngừng hoạt động hay xóa ở bên này không ảnh hưởng bên kia
-- B không được biết A đã có doanh nghiệp này
-- B tạo tiếp doanh nghiệp thứ hai cùng MST → Báo lỗi trùng
-
-# [[#goc-nhin-doi-tac]]Góc nhìn của user đối tác
-
-User đối tác **chỉ thấy và chỉ thao tác trên doanh nghiệp của mình**.
-
-Prototype: Đổi quyền trên header sang STATION → Xem như user của Garage Thăng Long. Các quyền khác → Xem như Admin VETC.
-
-| Nội dung | Admin VETC | User đối tác |
+| Context | Mục tiêu | In / Out scope |
 | --- | --- | --- |
-| Danh sách | Mọi doanh nghiệp | Chỉ doanh nghiệp của mình |
-| Cột và bộ lọc Đối tác | Có | Không có |
-| Ô Đối tác cứu hộ ở form | Bắt buộc chọn 1 đối tác | Không có, hệ thống tự lấy đối tác của user đăng nhập |
-| Thêm, sửa, xóa, ngừng hoạt động | Mọi doanh nghiệp | Doanh nghiệp của mình |
+| Danh sách khách hàng doanh nghiệp của đối tác cứu hộ (partner_corporate) đang do kỹ thuật nạp trực tiếp vào DB.<br>Chưa có màn hình quản lý.<br>Khác với màn hình "Quản lý doanh nghiệp" (corporate_customer) là khách hàng doanh nghiệp của VETC. | Quản lý khách hàng doanh nghiệp của đối tác trên CMS.<br>Mỗi doanh nghiệp thuộc 1 đối tác, không gắn theo trạm. | In scope:<br>- Danh sách, Thêm mới, Chỉnh sửa, Xem chi tiết, Xóa, Ngừng hoạt động<br>Out of scope:<br>- Chọn doanh nghiệp khi tạo đơn (RSA-4850)<br>- Dùng chung 1 doanh nghiệp cho nhiều đối tác |
 
-BE phải lọc theo đối tác của user đăng nhập, không trả dữ liệu của đối tác khác về giao diện. Mở doanh nghiệp của đối tác khác → "Không tìm thấy doanh nghiệp."
+# Permission
 
-# [[#man-hinh-danh-sach]]Screen Description: Danh sách doanh nghiệp
+| Role | Phạm vi dữ liệu | Permission |
+| --- | --- | --- |
+| RSA_ADMIN | Toàn bộ doanh nghiệp của mọi đối tác | Xem / Thêm / Sửa / Xóa |
+| RSA_PROVIDER_PARTNERS<br>RSA_PROVIDER_STATIONS<br>RSA_PROVIDER_PEMP | Toàn bộ doanh nghiệp thuộc partner của user đăng nhập<br>Không giới hạn theo trạm | Xem / Thêm / Sửa / Xóa |
 
-Mô tả theo góc nhìn Admin VETC. Phần khác biệt của user đối tác xem mục [[>goc-nhin-doi-tac::Góc nhìn của user đối tác]].
+Role khác → Không hiển thị menu, không truy cập được màn hình.
 
-| Thông tin | Data Type | Component | Mandatory Field | View Mode | Edit mode | Description |
-| --- | --- | --- | --- | --- | --- | --- |
-| !! Thanh tìm kiếm |
-| Trường tìm kiếm | Enum | Select | N/A | Cho phép chọn | N/A | Giá trị:<br>- Tên DN (mặc định)<br>- MST<br>- Mã DN<br>- Liên hệ: Tìm trên họ tên, số điện thoại, email<br>Đổi trường → Xóa từ khóa đang nhập |
-| Từ khóa | String | Textbox | No | Cho phép nhập | N/A | Placeholder: "Tìm kiếm theo {Trường tìm kiếm}"<br>Tìm gần đúng, không phân biệt hoa thường<br>Ấn Enter → Như ấn nút Tìm kiếm |
-| Nút Nâng cao | N/A | Button | N/A | Hiển thị | N/A | Ấn → Mở ngăn Lọc nâng cao bên phải<br>Có điều kiện đang lọc → Hiển thị số lượng trên nút |
-| Nút Tìm kiếm | N/A | Button | N/A | Hiển thị | N/A | Ấn → Lọc theo từ khóa, về trang 1 |
-| Nút Xóa lọc | N/A | Button | N/A | Hiển thị | N/A | Ấn → Xóa từ khóa và toàn bộ điều kiện nâng cao<br>Disable khi chưa có điều kiện nào |
-| Nút Thêm mới | N/A | Button | N/A | Hiển thị | N/A | Ấn → Mở màn hình Thêm mới doanh nghiệp |
-| !! Ngăn Lọc nâng cao (chọn giá trị → Lọc ngay) |
-| Đối tác cứu hộ | String | Select (có tìm kiếm) | No | Cho phép chọn | N/A | Mặc định: "Tất cả"<br>Hiển thị doanh nghiệp của đối tác đã chọn |
-| Trạng thái | Enum | Select | No | Cho phép chọn | N/A | Tất cả (mặc định) / Hoạt động / Không hoạt động |
-| Nút Xóa lọc | N/A | Button | N/A | Hiển thị | N/A | Ấn → Đưa các điều kiện nâng cao về "Tất cả", giữ nguyên từ khóa |
-| Nút Áp dụng | N/A | Button | N/A | Hiển thị | N/A | Ấn → Đóng ngăn lọc |
-| !! Bảng Danh sách doanh nghiệp |
-| STT | Number | Text | N/A | Hiển thị | N/A | Đánh số liên tục qua các trang |
-| Thao tác | N/A | Icon button | N/A | Hiển thị | N/A | - Xem chi tiết<br>- Chỉnh sửa<br>- Xóa: Xem mục [[>xoa::Xóa doanh nghiệp]] |
-| Doanh nghiệp | String | Text | N/A | Hiển thị | N/A | Dòng 1: name<br>Dòng 2: full_address, trống → Không hiển thị |
-| Mã DN | String | Text | N/A | Hiển thị | N/A | code |
-| MST | String | Text | N/A | Hiển thị | N/A | tax_code<br>Trống → "—" |
-| Đối tác | String | Text | N/A | Hiển thị | N/A | Tên đối tác cứu hộ theo partner_id |
-| Người liên hệ | String | Text | N/A | Hiển thị | N/A | Dòng 1: contact_name, trống → "—"<br>Dòng 2: contact_phone |
-| Hạng | Enum | Text | N/A | Hiển thị | N/A | rescue_corporate_tiering<br>Trống → "—" |
-| Số đơn | Number | Text | N/A | Hiển thị | N/A | Số đơn cứu hộ đang gắn doanh nghiệp (rescue_order_v2.partner_corporate_id) |
-| Trạng thái | Enum | Text | N/A | Hiển thị | N/A | Hoạt động / Không hoạt động |
-| Ngày cập nhật | Datetime | Text | N/A | Hiển thị | N/A | Dòng 1: updated_at, format dd/MM/yyyy - HH:mm:ss<br>Dòng 2: updated_by |
-| Phân trang | N/A | Pagination | N/A | Hiển thị | N/A | 10 (mặc định) / 20 / 50 dòng mỗi trang<br>Không có dữ liệu → "Không tìm thấy dữ liệu phù hợp" |
+Trong tài liệu này, "User đối tác" là user có 1 trong 3 role RSA_PROVIDER_PARTNERS, RSA_PROVIDER_STATIONS, RSA_PROVIDER_PEMP.
 
-# [[#man-hinh-form]]Screen Description: Thêm mới / Chỉnh sửa / Xem chi tiết
+# Screen Description
 
-| Thông tin | Data Type | Component | Mandatory Field | View Mode | Edit mode | Description |
-| --- | --- | --- | --- | --- | --- | --- |
+## Danh sách
+
+| Field name | Data Type | Component | Mandatory | Description | Field |
+| --- | --- | --- | --- | --- | --- |
+| !! Tra cứu |
+| Tìm kiếm theo | String | Droplist + Search field | N/A | Tìm kiếm gần đúng (like), không phân biệt hoa thường.<br>Danh sách tiêu chí bao gồm:<br>- Tên DN (Mặc định)<br>- MST<br>- Mã DN<br>- Liên hệ: Họ tên, số điện thoại, email<br>Chỉ được tìm kiếm 1 tiêu chí tại 1 thời điểm. | name<br>tax_code<br>code<br>contact_name, contact_phone, contact_email |
+| Nút Nâng cao | N/A | Button | N/A | Ấn nút Nâng cao → Mở popup Lọc nâng cao bên phải | |
+| Nâng cao: Đối tác cứu hộ | String | Droplist | N/A | Cho phép tìm kiếm theo tên đối tác.<br>Mặc định = Tất cả<br>User đối tác → Ẩn | partner_id |
+| Nâng cao: Trạng thái | String | Droplist | N/A | Bao gồm các giá trị:<br>- Tất cả (Mặc định)<br>- Hoạt động<br>- Không hoạt động | status |
+| Nút Tìm kiếm | N/A | Button | N/A | Ấn nút Tìm kiếm → Tìm kiếm theo điều kiện đã chọn | |
+| Nút Xóa lọc | N/A | Button | N/A | Ấn nút Xóa lọc → Trả về kết quả lọc mặc định | |
+| Nút Thêm mới | N/A | Button | N/A | Ấn nút Thêm mới → Mở màn hình Thêm mới doanh nghiệp | |
+| !! Kết quả tìm kiếm |
+| STT | N/A | Table (Read Only) | N/A | Số thứ tự của row. Bắt đầu từ 1 | |
+| Thao tác | N/A | Button | N/A | - Xem chi tiết: Ấn nút → Mở màn hình Xem chi tiết<br>- Chỉnh sửa: Ấn nút → Mở màn hình Chỉnh sửa<br>- Xóa: Ấn nút → Mở popup Xóa doanh nghiệp | |
+| Doanh nghiệp | String | Table (Read Only) | N/A | Tên doanh nghiệp và địa chỉ đầy đủ | name<br>full_address |
+| Mã DN | String | Table (Read Only) | N/A | | code |
+| MST | String | Table (Read Only) | N/A | | tax_code |
+| Đối tác | String | Table (Read Only) | N/A | Tên đối tác cứu hộ<br>User đối tác → Ẩn | partner_id |
+| Người liên hệ | String | Table (Read Only) | N/A | Tên và số điện thoại | contact_name<br>contact_phone |
+| Hạng | String | Table (Read Only) | N/A | - STANDARD: Tiêu chuẩn<br>- VIP: VIP<br>- CONTRACT: Hợp đồng | rescue_corporate_tiering |
+| Số đơn | Number | Table (Read Only) | N/A | Số đơn cứu hộ đang gắn doanh nghiệp | Đếm theo rescue_order_v2.partner_corporate_id |
+| Trạng thái | int4 | Table (Read Only) | N/A | Bao gồm 2 giá trị:<br>- Hoạt động (1)<br>- Không hoạt động (0) | status |
+| Ngày cập nhật | timestamp | Table (Read Only) | N/A | Thời gian và người cập nhật | updated_at<br>updated_by |
+| Pagination | N/A | N/A | N/A | Thanh phân trang.<br>Mặc định 10 bản ghi 1 trang. Cho phép chọn 10 / 20 / 50 | |
+| !! Popup Xóa doanh nghiệp |
+| Chưa có đơn | N/A | Popup | N/A | Ấn nút Xóa → Xóa doanh nghiệp, không hoàn tác được<br>Ấn nút Đóng → Đóng popup | |
+| Đã có đơn | N/A | Popup | N/A | Không cho xóa.<br>Ấn nút Ngừng hoạt động → Chuyển trạng thái Không hoạt động<br>Doanh nghiệp đã Không hoạt động → Chỉ hiển thị nút Đóng | status |
+
+## Thêm mới / Chỉnh sửa / Xem chi tiết
+
+| Field name | Data Type | Component | Mandatory | Description | Field |
+| --- | --- | --- | --- | --- | --- |
 | !! Thông tin doanh nghiệp |
-| Đối tác cứu hộ | String | Select (có tìm kiếm) | Yes | Hiển thị | Cho phép chọn | partner_id<br>Chọn 1 đối tác, tìm theo tên hoặc mã<br>Chỉ hiển thị đối tác đang Hoạt động<br>Doanh nghiệp đã có đơn → Không đổi được đối tác<br>User đối tác → Không hiển thị trường này |
-| Mã số thuế | String | Textbox | No | Hiển thị | Cho phép nhập | tax_code<br>Định dạng: 10 số, 12 số, hoặc 10 số kèm mã chi nhánh (VD: 0123456789-001)<br>Không trùng trong cùng một đối tác, xem mục [[>validate::Validate]] |
-| Tên doanh nghiệp | String | Textbox | Yes | Hiển thị | Cho phép nhập | name<br>Trim khoảng trắng khi lưu |
-| Mã doanh nghiệp | String | Read-only text | N/A | Hiển thị | Hiển thị | code<br>Hệ thống tự sinh khi lưu, không sửa được. Thêm mới → Hiển thị "Tự sinh khi lưu"<br>Format đề xuất: DN + 6 số tăng dần (VD: DN000036)<br>Duy nhất trong toàn hệ thống, mã của doanh nghiệp đã xóa không dùng lại |
-| Nhóm doanh nghiệp | Enum | Select | No | Hiển thị | Cho phép chọn | corporate_group<br>OEM / Tài chính (FINANCIAL) / Bảo hiểm (INSURANCE) / Khác (OTHERS) |
-| Loại doanh nghiệp | Enum | Select | No | Hiển thị | Cho phép chọn | corporate_type<br>B2B / Phân phối (DISTRIBUTOR) / Chiến lược (STRATEGY) |
-| Hạng khách hàng | Enum | Select | No | Hiển thị | Cho phép chọn | rescue_corporate_tiering<br>Tiêu chuẩn (STANDARD) / VIP / Hợp đồng (CONTRACT) |
-| Trạng thái | Enum | Select | Yes | Hiển thị | Cho phép chọn | status: 1 = Hoạt động (mặc định), 0 = Không hoạt động |
-| Mã KHDN | String | Textbox | No | Hiển thị | Cho phép nhập | corporate_code |
-| !! Địa chỉ (2 cấp) |
-| Tỉnh/TP | String | Select (có tìm kiếm) | No | Hiển thị | Cho phép chọn | province<br>Đổi Tỉnh/TP → Xóa Xã/Phường đã chọn |
-| Xã/Phường | String | Select (có tìm kiếm) | No | Hiển thị | Cho phép chọn | precinct<br>Disable khi chưa chọn Tỉnh/TP |
-| Địa chỉ cụ thể | String | Textbox | No | Hiển thị | Cho phép nhập | address |
-| Địa chỉ đầy đủ | String | Read-only text | N/A | Hiển thị | Hiển thị | full_address<br>Tự ghép: Địa chỉ cụ thể, Xã/Phường, Tỉnh/TP |
+| Đối tác cứu hộ | String | Droplist | Y | Chọn 1 đối tác. Cho phép tìm kiếm theo tên, mã.<br>Chỉ hiển thị đối tác đang Hoạt động.<br>Doanh nghiệp đã có đơn → Không cho đổi đối tác<br>User đối tác → Ẩn, hệ thống tự lấy đối tác của user đăng nhập | partner_id |
+| Mã số thuế | String | Text box | N | Validate:<br>- 10 số, 12 số hoặc dạng 0123456789-001<br>- Không trùng trong cùng 1 đối tác (BR-02) | tax_code |
+| Tên doanh nghiệp | String | Text box | Y | | name |
+| Mã doanh nghiệp | String | Text box (Read Only) | N/A | Hệ thống tự sinh khi lưu, không cho sửa (BR-01)<br>Thêm mới → Hiển thị "Tự sinh khi lưu" | code |
+| Nhóm doanh nghiệp | String | Droplist | N | - OEM: OEM<br>- FINANCIAL: Tài chính<br>- INSURANCE: Bảo hiểm<br>- OTHERS: Khác | corporate_group |
+| Loại doanh nghiệp | String | Droplist | N | - B2B: B2B<br>- DISTRIBUTOR: Phân phối<br>- STRATEGY: Chiến lược | corporate_type |
+| Hạng khách hàng | String | Droplist | N | - STANDARD: Tiêu chuẩn<br>- VIP: VIP<br>- CONTRACT: Hợp đồng | rescue_corporate_tiering |
+| Trạng thái | int4 | Droplist | Y | Bao gồm 2 giá trị:<br>- Hoạt động (1) (Mặc định)<br>- Không hoạt động (0) | status |
+| Mã KHDN | String | Text box | N | | corporate_code |
+| !! Địa chỉ |
+| Tỉnh/TP | String | Droplist | N | Cho phép tìm kiếm.<br>Đổi Tỉnh/TP → Xóa Xã/Phường đã chọn | province |
+| Xã/Phường | String | Droplist | N | Cho phép tìm kiếm.<br>Chưa chọn Tỉnh/TP → Disable | precinct |
+| Địa chỉ cụ thể | String | Text box | N | | address |
+| Địa chỉ đầy đủ | String | Text box (Read Only) | N/A | Tự ghép: Địa chỉ cụ thể, Xã/Phường, Tỉnh/TP | full_address |
 | !! Người liên hệ |
-| Họ tên | String | Textbox | No | Hiển thị | Cho phép nhập | contact_name |
-| Số điện thoại | String | Textbox | No | Hiển thị | Cho phép nhập | contact_phone<br>Bắt đầu bằng 0, gồm 10 hoặc 11 số<br>Bỏ khoảng trắng và dấu chấm khi lưu |
-| Email | String | Textbox | No | Hiển thị | Cho phép nhập | contact_email<br>Đúng định dạng email |
-| !! Nút thao tác |
-| Nút Đóng | N/A | Button | N/A | Hiển thị | Hiển thị | Ấn → Về danh sách, không lưu thay đổi |
-| Nút Chỉnh sửa | N/A | Button | N/A | Hiển thị | N/A | Ấn → Mở màn hình Chỉnh sửa |
-| Nút Tạo mới / Lưu thay đổi | N/A | Button | N/A | N/A | Hiển thị | Ấn → Validate:<br>- Không hợp lệ → Hiển thị lỗi dưới từng trường, giữ nguyên dữ liệu đã nhập<br>- Hợp lệ → Lưu, về danh sách và hiển thị thông báo thành công |
+| Họ tên | String | Text box | N | | contact_name |
+| Số điện thoại | String | Text box | N | Validate: Bắt đầu bằng 0, gồm 10 hoặc 11 số | contact_phone |
+| Email | String | Text box | N | Validate: Đúng định dạng email | contact_email |
+| !! Thông tin cập nhật |
+| Tạo lúc / Cập nhật lúc | timestamp | Label | N/A | Thời gian và người tạo, thời gian và người cập nhật gần nhất.<br>Hiển thị cuối màn hình Chỉnh sửa và Xem chi tiết | created_at, created_by<br>updated_at, updated_by |
+| !! Thao tác |
+| Nút Tạo mới / Lưu thay đổi | N/A | Button | N/A | Validate khi ấn nút, lỗi hiển thị dưới từng trường:<br>- Chưa chọn đối tác → "Vui lòng chọn đối tác cứu hộ"<br>- Trống tên → "Vui lòng nhập tên doanh nghiệp"<br>- MST sai định dạng → "MST gồm 10 số, 12 số hoặc dạng 0123456789-001"<br>- MST trùng trong cùng đối tác → "MST này đã có ở doanh nghiệp {Tên DN} ({Mã DN}) cùng đối tác"<br>- Số điện thoại sai → "Số điện thoại không hợp lệ"<br>- Email sai → "Email không hợp lệ"<br>Hợp lệ → Lưu, trả về màn hình Danh sách và hiển thị thông báo thành công | |
+| Nút Chỉnh sửa | N/A | Button | N/A | Chỉ có trên màn Xem chi tiết.<br>Ấn nút Chỉnh sửa → Mở màn hình Chỉnh sửa | |
+| Nút Đóng | N/A | Button | N/A | Ấn nút Đóng → Trả về màn hình Danh sách, không lưu | |
 
-# [[#validate]]Validate
+Màn Xem chi tiết: Toàn bộ trường Read Only.
 
-| Trường | Điều kiện | Message |
-| --- | --- | --- |
-| Tên doanh nghiệp | Trống | "Vui lòng nhập tên doanh nghiệp" |
-| Mã số thuế | Sai định dạng | "MST gồm 10 số, 12 số hoặc dạng 0123456789-001" |
-| Mã số thuế | Trùng cặp (tax_code, partner_id) với doanh nghiệp khác | "MST này đã có ở doanh nghiệp {Tên DN} ({Mã DN}) cùng đối tác" |
-| Đối tác cứu hộ | Chưa chọn | "Vui lòng chọn đối tác cứu hộ" |
-| Số điện thoại | Sai định dạng | "Số điện thoại không hợp lệ" |
-| Email | Sai định dạng | "Email không hợp lệ" |
+# Quy tắc nghiệp vụ
 
-Quy tắc kiểm tra trùng MST:
-
-- Kiểm tra khi thêm mới, khi đổi MST và khi đổi đối tác
-- MST trống → Không kiểm tra
-- MST chi nhánh (VD: 0123456789-001) khác MST 0123456789 → Không tính là trùng
-- Doanh nghiệp Không hoạt động vẫn tính là trùng, doanh nghiệp đã xóa thì không
-- Không báo cho user đối tác biết MST đã có ở đối tác khác
-
-# [[#xoa]]Xóa doanh nghiệp
-
-| Trường hợp | Popup | Xử lý |
-| --- | --- | --- |
-| Chưa có đơn nào gắn doanh nghiệp | "Xóa doanh nghiệp" | Ấn Xóa → Xóa doanh nghiệp<br>Không hoàn tác được |
-| Đã có đơn, đang Hoạt động | "Không thể xóa doanh nghiệp" | Không cho xóa<br>Ấn "Ngừng hoạt động" → Chuyển trạng thái Không hoạt động |
-| Đã có đơn, Không hoạt động | "Không thể xóa doanh nghiệp" | Chỉ có nút Đóng |
-
-Doanh nghiệp Không hoạt động (theo BR1 của RSA-4850):
-
-- Không hiện trong danh sách chọn khi gắn vào đơn mới
-- Đơn đã gắn từ trước vẫn hiển thị đúng doanh nghiệp và lưu bình thường
-
-# [[#du-lieu]]Thay đổi dữ liệu (đề xuất, cần BE xác nhận)
-
-Giữ nguyên bảng partner_corporate, mỗi dòng thuộc 1 đối tác theo partner_id. **Không cần bảng nối.**
-
-| Ràng buộc | Mô tả |
+| Mã | Quy tắc |
 | --- | --- |
-| Mã doanh nghiệp | Đổi từ duy nhất theo (partner_id, code) sang duy nhất theo code<br>BE tự sinh, hai người lưu cùng lúc vẫn phải ra hai mã khác nhau |
-| Mã số thuế | Duy nhất theo cặp (partner_id, tax_code), bỏ qua tax_code trống |
+| BR-01 | Mã doanh nghiệp do hệ thống tự sinh, duy nhất trong toàn hệ thống.<br>Không sửa được. Mã của doanh nghiệp đã xóa không dùng lại.<br>Format đề xuất: DN + 6 số tăng dần (VD: DN000036) |
+| BR-02 | Kiểm tra trùng theo cặp Mã số thuế + Đối tác (tax_code, partner_id).<br>Cùng đối tác → Chặn. Khác đối tác → Cho tạo, sinh mã riêng<br>Kiểm tra khi thêm mới, khi đổi MST và khi đổi đối tác |
+| BR-03 | MST trống → Không kiểm tra trùng<br>MST chi nhánh (VD: 0123456789-001) khác MST 0123456789 → Không tính là trùng<br>Doanh nghiệp Không hoạt động vẫn tính là trùng |
+| BR-04 | Doanh nghiệp đã có đơn → Không được xóa, không được đổi đối tác. Chỉ được Ngừng hoạt động |
+| BR-05 | Doanh nghiệp Không hoạt động:<br>- Không hiển thị khi chọn cho đơn mới<br>- Đơn cũ vẫn hiển thị và lưu bình thường |
+| BR-06 | User đối tác chỉ xem và thao tác trên doanh nghiệp thuộc partner của mình.<br>User cấp trạm cũng thấy toàn bộ doanh nghiệp của partner, không lọc theo trạm.<br>BE lọc theo partner_id của user đăng nhập.<br>Không báo cho user biết MST đã có ở đối tác khác |
 
-[[#du-lieu-cu]]Chuyển đổi dữ liệu cũ, làm theo thứ tự:
+# Data
 
-- Rà soát các dòng trùng MST trong cùng một đối tác, xử lý trước khi thêm ràng buộc
-- Sinh mã mới cho cột code theo format mới. Mã cũ đang lấy theo MST nên có thể trùng giữa các đối tác
-- Thêm 2 ràng buộc duy nhất ở trên
+Dùng bảng partner_corporate hiện có, không thêm bảng mới.
 
-rescue_order_v2.partner_corporate_id không phải đổi.
-
-# [[#anh-huong]]Chức năng bị ảnh hưởng
-
-| Chức năng | Thay đổi |
-| --- | --- |
-| Cổng NCC: Ô Doanh nghiệp ở Tạo đơn, Chi tiết đơn (RSA-4850) | Không đổi, vẫn lọc theo partner_id |
-| App tài xế: Chọn doanh nghiệp khi tạo đơn | Không đổi, vẫn lọc theo partner_id |
-| Đồng bộ DMS, Export DMS | Vẫn đọc doanh nghiệp theo partner_corporate_id trên đơn<br>Kiểm tra có chỗ nào đang dùng code như MST không, vì code sẽ đổi |
-
-# [[#can-xac-nhan]]Điểm cần xác nhận
-
-| STT | Nội dung | Prototype đang làm |
+| # | Vấn đề | Mô tả chi tiết |
 | --- | --- | --- |
-| 1 | User đối tác có được tự thêm, sửa, xóa doanh nghiệp của mình không, hay chỉ xem? | Được làm đầy đủ trên doanh nghiệp của mình |
-| 2 | Danh mục Nhóm, Loại, Hạng của partner_corporate | Tạm dùng danh mục của corporate_customer<br>Câu lệnh nạp dữ liệu mẫu lại ghi CORPORATE, BUSINESS |
-| 3 | Ý nghĩa cột corporate_code | Cho nhập tự do |
-| 4 | Format mã doanh nghiệp tự sinh, có sinh lại mã cho dữ liệu cũ không? | DN + 6 số tăng dần |
-| 5 | Vai trò nào được thêm, sửa, xóa | Chưa phân quyền trong nội bộ VETC và nội bộ đối tác |
-| 6 | Bảng partner_corporate có cột nào chưa đưa lên màn hình không | Lấy theo câu lệnh nạp dữ liệu, chưa đối chiếu cấu trúc bảng thật |
+| 1 | Ràng buộc | - code: Đổi từ duy nhất theo (partner_id, code) sang duy nhất theo code<br>- tax_code: Duy nhất theo (partner_id, tax_code), bỏ qua tax_code trống |
+| 2 | Dữ liệu cũ | - Rà soát các dòng trùng MST trong cùng 1 đối tác trước khi thêm ràng buộc<br>- Sinh lại code theo format mới, vì code cũ đang lấy theo MST<br>- rescue_order_v2.partner_corporate_id không đổi |
+| 3 | Ảnh hưởng | - Chọn doanh nghiệp ở cổng NCC và app tài xế: Không đổi, vẫn lọc theo partner_id<br>- Đồng bộ DMS, Export DMS: Kiểm tra có chỗ nào đang dùng code như MST không |
+
+# Điểm cần xác nhận
+
+| # | Vấn đề | Design đang làm |
+| --- | --- | --- |
+| 1 | Format mã doanh nghiệp | DN + 6 số<br>Đang giống tiền tố mã của màn "Quản lý doanh nghiệp" (DN001) |
+| 2 | Danh mục Nhóm, Loại, Hạng | Dùng theo corporate_customer<br>Câu lệnh nạp dữ liệu mẫu đang ghi CORPORATE, BUSINESS |
+| 3 | Ý nghĩa cột corporate_code | Cho nhập tự do ở trường Mã KHDN<br>Ở corporate_customer, cột này là mã doanh nghiệp cha |
