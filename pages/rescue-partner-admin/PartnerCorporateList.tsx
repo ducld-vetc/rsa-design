@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Edit3, Eye, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
-import { MOCK_RESCUE_PROVIDERS } from '../../data/rescuePartnerAdminMockData';
+import { MOCK_RESCUE_PROVIDERS, getProviderById } from '../../data/rescuePartnerAdminMockData';
 import {
   CORPORATE_TIERING_LABEL,
   deactivatePartnerCorporate,
@@ -57,10 +57,11 @@ const searchText = (r: PartnerCorporateRecord, field: SearchField): string => {
   return [r.contactName, r.contactPhone, r.contactEmail].join(' ');
 };
 
-const PartnerCorporateList: React.FC = () => {
+/** Có partnerId: user của đối tác đó, chỉ thấy doanh nghiệp của mình. Không có: admin VETC */
+const PartnerCorporateList: React.FC<{ partnerId?: string }> = ({ partnerId }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [rows, setRows] = useState(listPartnerCorporates);
+  const [rows, setRows] = useState(() => listPartnerCorporates(partnerId));
   const [notice, setNotice] = useState(() => (location.state as { notice?: string } | null)?.notice ?? '');
   const [draftField, setDraftField] = useState<SearchField>(EMPTY_FILTERS.field);
   const [draftKeyword, setDraftKeyword] = useState('');
@@ -87,7 +88,7 @@ const PartnerCorporateList: React.FC = () => {
     const keyword = filters.keyword.trim().toLocaleLowerCase('vi');
     return rows.filter((r) => {
       if (keyword && !searchText(r, filters.field).toLocaleLowerCase('vi').includes(keyword)) return false;
-      if (filters.partnerId && !r.partnerIds.includes(filters.partnerId)) return false;
+      if (filters.partnerId && r.partnerId !== filters.partnerId) return false;
       if (filters.status && r.status !== filters.status) return false;
       return true;
     });
@@ -124,7 +125,7 @@ const PartnerCorporateList: React.FC = () => {
   };
 
   const finishDialog = (message: string) => {
-    setRows(listPartnerCorporates());
+    setRows(listPartnerCorporates(partnerId));
     setDeleting(null);
     setNotice(message);
   };
@@ -143,7 +144,7 @@ const PartnerCorporateList: React.FC = () => {
 
   return (
     <div className="space-y-3 animate-in fade-in duration-500 w-full min-w-0 max-w-full">
-      <h1 className="text-lg font-black text-gray-800 uppercase tracking-tight">Quản lý doanh nghiệp (Provider)</h1>
+      <h1 className="text-lg font-black text-gray-800 uppercase tracking-tight">{partnerId ? 'Quản lý doanh nghiệp' : 'Quản lý doanh nghiệp (Provider)'}</h1>
 
       {notice && (
         <p role="status" className="text-sm text-vetc-green bg-green-50 border border-green-100 rounded px-3 py-2">
@@ -189,13 +190,15 @@ const PartnerCorporateList: React.FC = () => {
       <div className="border rounded-lg shadow-sm bg-white w-full min-w-0 overflow-hidden">
         <SectionHeader title="Danh sách doanh nghiệp" />
         <div className="w-full overflow-x-auto overscroll-x-contain custom-scrollbar">
-          <table className={`${dataTableClass} min-w-[960px]`}>
+          <table className={`${dataTableClass} min-w-[1100px]`}>
             <thead>
               <tr className={dataTheadRowClass}>
                 <th className={`${dataThClass('center')} w-10`}>STT</th>
                 <th className={`${dataThClass('center')} w-28`}>Thao tác</th>
                 <th className={dataThClass()}>Doanh nghiệp</th>
+                <th className={dataThClass()}>Mã DN</th>
                 <th className={dataThClass()}>MST</th>
+                {!partnerId && <th className={dataThClass()}>Đối tác</th>}
                 <th className={dataThClass()}>Người liên hệ</th>
                 <th className={dataThClass()}>Hạng</th>
                 <th className={`${dataThClass('center')} w-16`}>Số đơn</th>
@@ -243,14 +246,14 @@ const PartnerCorporateList: React.FC = () => {
                       <div className="font-bold text-gray-800">{r.name}</div>
                       {r.fullAddress && <div className="text-[10px] text-gray-500">{r.fullAddress}</div>}
                     </td>
+                    <td className={`${dataTdClass()} whitespace-nowrap`}>{r.code}</td>
                     <td className={`${dataTdClass()} whitespace-nowrap`}>{r.taxCode || '—'}</td>
+                    {!partnerId && <td className={dataTdClass()}>{getProviderById(r.partnerId)?.name ?? '—'}</td>}
                     <td className={dataTdClass()}>
                       <div className="font-semibold text-gray-800">{r.contactName || '—'}</div>
                       {r.contactPhone && <div className="text-[10px] text-gray-500">{r.contactPhone}</div>}
                     </td>
-                    <td className={`${dataTdClass()} whitespace-nowrap`}>
-                      {r.rescueCorporateTiering ? CORPORATE_TIERING_LABEL[r.rescueCorporateTiering] : '—'}
-                    </td>
+                    <td className={`${dataTdClass()} whitespace-nowrap`}>{r.tiering ? CORPORATE_TIERING_LABEL[r.tiering] : '—'}</td>
                     <td className={dataTdClass('center')}>{r.orderCount}</td>
                     <td className={dataTdClass('center')}>
                       <StatusBadge status={r.status} />
@@ -264,7 +267,7 @@ const PartnerCorporateList: React.FC = () => {
               })}
               {totalItems === 0 && (
                 <tr>
-                  <td colSpan={9} className={`${dataTdClass('center')} py-8 text-gray-400`}>
+                  <td colSpan={partnerId ? 10 : 11} className={`${dataTdClass('center')} py-8 text-gray-400`}>
                     Không tìm thấy dữ liệu phù hợp
                   </td>
                 </tr>
@@ -310,18 +313,20 @@ const PartnerCorporateList: React.FC = () => {
               </button>
             </div>
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
-              <div>
-                <label htmlFor="pc-filter-partner" className={labelClass}>Đối tác cứu hộ</label>
-                <AppSelect
-                  id="pc-filter-partner"
-                  searchable
-                  value={filters.partnerId}
-                  options={MOCK_RESCUE_PROVIDERS.map((p) => ({ value: p.id, label: p.name }))}
-                  placeholder="Tất cả"
-                  searchPlaceholder="Tìm đối tác..."
-                  onChange={(partnerId) => updateFilters({ partnerId })}
-                />
-              </div>
+              {!partnerId && (
+                <div>
+                  <label htmlFor="pc-filter-partner" className={labelClass}>Đối tác cứu hộ</label>
+                  <AppSelect
+                    id="pc-filter-partner"
+                    searchable
+                    value={filters.partnerId}
+                    options={MOCK_RESCUE_PROVIDERS.map((p) => ({ value: p.id, label: p.name }))}
+                    placeholder="Tất cả"
+                    searchPlaceholder="Tìm đối tác..."
+                    onChange={(value) => updateFilters({ partnerId: value })}
+                  />
+                </div>
+              )}
               <div>
                 <label htmlFor="pc-filter-status" className={labelClass}>Trạng thái</label>
                 <ClearableSelect
@@ -389,7 +394,7 @@ const PartnerCorporateList: React.FC = () => {
                   : 'Doanh nghiệp này đã ngừng hoạt động.'}
               </p>
             ) : (
-              <p>Doanh nghiệp sẽ bị xóa và gỡ khỏi {deleting.partnerIds.length} đối tác đang gắn. Thao tác này không hoàn tác được.</p>
+              <p>Doanh nghiệp sẽ bị xóa. Thao tác này không hoàn tác được.</p>
             )}
           </div>
         )}

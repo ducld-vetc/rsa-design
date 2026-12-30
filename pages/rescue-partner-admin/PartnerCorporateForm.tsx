@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Building2, Handshake, MapPin, Pencil, Save, User, X } from 'lucide-react';
+import { Building2, MapPin, Pencil, Save, User, X } from 'lucide-react';
 import {
   ADMIN_PROVINCES,
   MOCK_RESCUE_PROVIDERS,
@@ -15,14 +15,12 @@ import {
   buildFullAddress,
   createPartnerCorporate,
   getPartnerCorporateById,
-  partnersOfCorporate,
   updatePartnerCorporate,
   validatePartnerCorporate,
   type PartnerCorporateErrors,
   type PartnerCorporatePayload,
 } from '../../data/partnerCorporateMockData';
 import AppSelect from '../../shared/AppSelect';
-import AppMultiSelect from '../../shared/AppMultiSelect';
 import { ClearableSelect, RequiredMark, SectionHeader, inputClass, labelClass, outlineBtnClass, primaryBtnClass } from './adminUi';
 
 const BASE_PATH = '/admin/partner-corporates';
@@ -30,8 +28,7 @@ const BASE_PATH = '/admin/partner-corporates';
 type FormMode = 'view' | 'edit' | 'create';
 
 const EMPTY_FORM: PartnerCorporatePayload = {
-  partnerIds: [],
-  code: '',
+  partnerId: '',
   name: '',
   taxCode: '',
   province: '',
@@ -43,7 +40,7 @@ const EMPTY_FORM: PartnerCorporatePayload = {
   contactEmail: '',
   corporateGroup: '',
   corporateType: '',
-  rescueCorporateTiering: '',
+  tiering: '',
   corporateCode: '',
 };
 
@@ -89,22 +86,29 @@ const Card: React.FC<{ title: string; icon: React.ReactNode; children: React.Rea
 
 const gridClass = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4';
 
-const PartnerCorporateForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
+interface FormProps {
+  mode: FormMode;
+  /** Có giá trị: user của đối tác này, chỉ thấy doanh nghiệp của mình. Không có: admin VETC */
+  partnerId?: string;
+}
+
+const PartnerCorporateForm: React.FC<FormProps> = ({ mode, partnerId }) => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
-  const [existing] = useState(() => (id ? getPartnerCorporateById(id) : undefined));
+  const [existing] = useState(() => (id ? getPartnerCorporateById(id, partnerId) : undefined));
   const readOnly = mode === 'view';
 
   const [form, setForm] = useState<PartnerCorporatePayload>(() => {
-    if (!existing) return EMPTY_FORM;
-    const { id: _id, fullAddress, orderCount, createdAt, createdBy, updatedAt, updatedBy, ...rest } = existing;
+    if (!existing) return { ...EMPTY_FORM, partnerId: partnerId ?? '' };
+    const { id: _id, code, fullAddress, orderCount, createdAt, createdBy, updatedAt, updatedBy, ...rest } = existing;
     return rest;
   });
   const [errors, setErrors] = useState<PartnerCorporateErrors>({});
 
   const update = <K extends keyof PartnerCorporatePayload>(field: K, value: PartnerCorporatePayload[K]) => {
     setForm((prev) => ({ ...prev, [field]: value }));
-    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    // Lỗi trùng MST phụ thuộc cả đối tác nên đổi đối tác thì bỏ luôn lỗi ở ô MST
+    setErrors((prev) => ({ ...prev, [field]: undefined, ...(field === 'partnerId' ? { taxCode: undefined } : {}) }));
   };
 
   if (mode !== 'create' && !existing) {
@@ -118,32 +122,35 @@ const PartnerCorporateForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
     );
   }
 
-  const partnerOptions = MOCK_RESCUE_PROVIDERS.map((p) => ({
+  // Đã có đơn thì không đổi đối tác, vì đơn cũ thuộc đối tác hiện tại
+  const partnerLocked = readOnly || (existing?.orderCount ?? 0) > 0;
+  const partnerOptions = MOCK_RESCUE_PROVIDERS.filter((p) => p.status === 'active' || p.id === existing?.partnerId).map((p) => ({
     value: p.id,
     label: `${providerDisplayName(p)}${p.status === 'inactive' ? ' - Không hoạt động' : ''}`,
-    // Đối tác ngừng hoạt động không gắn mới được, nhưng vẫn bỏ ra được nếu đã gắn
-    disabled: p.status === 'inactive' && !form.partnerIds.includes(p.id),
   }));
-  const selectedPartners = partnersOfCorporate(form);
 
   const handleSave = () => {
     const nextErrors = validatePartnerCorporate(form, existing?.id);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    if (existing) updatePartnerCorporate(existing.id, form);
-    else createPartnerCorporate(form);
-    navigate(BASE_PATH, {
-      state: { notice: `${existing ? 'Đã cập nhật' : 'Đã thêm'} doanh nghiệp ${form.name.trim()}.` },
-    });
+    let notice: string;
+    if (existing) {
+      updatePartnerCorporate(existing.id, form);
+      notice = `Đã cập nhật doanh nghiệp ${form.name.trim()}.`;
+    } else {
+      const record = createPartnerCorporate(form);
+      notice = `Đã thêm doanh nghiệp ${record.name}, mã ${record.code}.`;
+    }
+    navigate(BASE_PATH, { state: { notice } });
   };
 
   const textField = (
-    field: 'code' | 'name' | 'taxCode' | 'address' | 'contactName' | 'contactPhone' | 'contactEmail' | 'corporateCode',
+    field: 'name' | 'taxCode' | 'address' | 'contactName' | 'contactPhone' | 'contactEmail' | 'corporateCode',
     label: string,
-    options: { required?: boolean; placeholder?: string; hint?: string; className?: string } = {},
+    options: { required?: boolean; placeholder?: string; className?: string } = {},
   ) => (
-    <Field label={label} required={options.required} error={errors[field]} hint={readOnly ? undefined : options.hint} className={options.className}>
+    <Field label={label} required={options.required} error={errors[field]} className={options.className}>
       {(inputId) => (
         <input
           id={inputId}
@@ -158,11 +165,7 @@ const PartnerCorporateForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
     </Field>
   );
 
-  const selectField = (
-    field: 'corporateGroup' | 'corporateType' | 'rescueCorporateTiering',
-    label: string,
-    labels: Record<string, string>,
-  ) => (
+  const selectField = (field: 'corporateGroup' | 'corporateType' | 'tiering', label: string, labels: Record<string, string>) => (
     <Field label={label}>
       {(inputId) => (
         <ClearableSelect
@@ -210,16 +213,36 @@ const PartnerCorporateForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
 
       <Card title="Thông tin doanh nghiệp" icon={<Building2 size={16} />}>
         <div className={gridClass}>
-          {textField('name', 'Tên doanh nghiệp', { required: true, placeholder: 'Nhập tên doanh nghiệp', className: 'sm:col-span-2' })}
+          {!partnerId && (
+            <Field
+              label="Đối tác cứu hộ"
+              required
+              error={errors.partnerId}
+              hint={!readOnly && partnerLocked ? 'Doanh nghiệp đã có đơn nên không đổi được đối tác' : undefined}
+              className="sm:col-span-2 lg:col-span-4"
+            >
+              {(inputId) => (
+                <AppSelect
+                  id={inputId}
+                  searchable
+                  value={form.partnerId}
+                  options={partnerOptions}
+                  placeholder="Chọn đối tác cứu hộ"
+                  searchPlaceholder="Tìm theo tên hoặc mã đối tác..."
+                  disabled={partnerLocked}
+                  onChange={(value) => update('partnerId', value)}
+                />
+              )}
+            </Field>
+          )}
           {textField('taxCode', 'Mã số thuế', { placeholder: 'Nhập mã số thuế' })}
-          {textField('code', 'Mã doanh nghiệp', {
-            placeholder: form.taxCode.trim() || 'Nhập mã doanh nghiệp',
-            hint: 'Để trống sẽ lấy theo mã số thuế',
-          })}
+          {textField('name', 'Tên doanh nghiệp', { required: true, placeholder: 'Nhập tên doanh nghiệp', className: 'sm:col-span-2' })}
+          <Field label="Mã doanh nghiệp">
+            {(inputId) => <input id={inputId} className={inputClass} value={existing?.code ?? ''} disabled placeholder="Tự sinh khi lưu" />}
+          </Field>
           {selectField('corporateGroup', 'Nhóm doanh nghiệp', CORPORATE_GROUP_LABEL)}
           {selectField('corporateType', 'Loại doanh nghiệp', CORPORATE_TYPE_LABEL)}
-          {selectField('rescueCorporateTiering', 'Hạng khách hàng cứu hộ', CORPORATE_TIERING_LABEL)}
-          {textField('corporateCode', 'Mã KHDN (corporate_code)', { placeholder: 'Nhập mã KHDN' })}
+          {selectField('tiering', 'Hạng khách hàng', CORPORATE_TIERING_LABEL)}
           <Field label="Trạng thái" required>
             {(inputId) => (
               <AppSelect
@@ -234,57 +257,8 @@ const PartnerCorporateForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
               />
             )}
           </Field>
+          {textField('corporateCode', 'Mã KHDN (corporate_code)', { placeholder: 'Nhập mã KHDN' })}
         </div>
-      </Card>
-
-      <Card title="Đối tác cứu hộ" icon={<Handshake size={16} />}>
-        {!readOnly && (
-          <div className="mb-4 max-w-2xl">
-            <Field label="Gắn đối tác" required error={errors.partnerIds}>
-              {() => (
-                <AppMultiSelect
-                  values={form.partnerIds}
-                  options={partnerOptions}
-                  onChange={(values) => update('partnerIds', values)}
-                  placeholder="Chọn một hoặc nhiều đối tác"
-                  searchPlaceholder="Tìm theo tên hoặc mã đối tác..."
-                  countLabel="đối tác"
-                />
-              )}
-            </Field>
-          </div>
-        )}
-        {selectedPartners.length === 0 ? (
-          <p className="text-xs text-gray-500">Chưa gắn đối tác nào.</p>
-        ) : (
-          <>
-            <p className="mb-2 text-xs font-semibold text-gray-600">{selectedPartners.length} đối tác được gắn</p>
-            <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {selectedPartners.map((p) => (
-                <li key={p.id} className="flex items-start gap-2 rounded border border-gray-200 px-3 py-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-gray-800">
-                      {p.name}
-                      {p.status === 'inactive' && <span className="font-normal text-gray-500"> (Không hoạt động)</span>}
-                    </p>
-                    <p className="text-[11px] text-gray-500">{p.code} · {p.address}</p>
-                  </div>
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      aria-label={`Bỏ đối tác ${p.name}`}
-                      title="Bỏ đối tác"
-                      onClick={() => update('partnerIds', form.partnerIds.filter((v) => v !== p.id))}
-                      className="shrink-0 rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-500"
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
       </Card>
 
       <Card title="Địa chỉ" icon={<MapPin size={16} />}>
@@ -342,11 +316,11 @@ const PartnerCorporateForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
 };
 
 /** key theo id để nạp lại dữ liệu khi chuyển thẳng từ doanh nghiệp này sang doanh nghiệp khác */
-const KeyedForm: React.FC<{ mode: FormMode }> = ({ mode }) => {
+const KeyedForm: React.FC<FormProps> = (props) => {
   const { id } = useParams<{ id: string }>();
-  return <PartnerCorporateForm key={id ?? 'new'} mode={mode} />;
+  return <PartnerCorporateForm key={id ?? 'new'} {...props} />;
 };
 
-export const PartnerCorporateCreate: React.FC = () => <KeyedForm mode="create" />;
-export const PartnerCorporateEdit: React.FC = () => <KeyedForm mode="edit" />;
-export const PartnerCorporateView: React.FC = () => <KeyedForm mode="view" />;
+export const PartnerCorporateCreate: React.FC<{ partnerId?: string }> = (props) => <KeyedForm mode="create" {...props} />;
+export const PartnerCorporateEdit: React.FC<{ partnerId?: string }> = (props) => <KeyedForm mode="edit" {...props} />;
+export const PartnerCorporateView: React.FC<{ partnerId?: string }> = (props) => <KeyedForm mode="view" {...props} />;

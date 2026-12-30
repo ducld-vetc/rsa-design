@@ -56,6 +56,7 @@ import RescueServiceList from './pages/rescue-service/RescueServiceList';
 import { RescueServiceCreate, RescueServiceEdit, RescueServiceView } from './pages/rescue-service/RescueServiceForm';
 import RescuePackageList from './pages/rescue-package/RescuePackageList';
 import { RescuePackageCreate, RescuePackageEdit, RescuePackageView } from './pages/rescue-package/RescuePackageForm';
+import { DEMO_LOGIN_PARTNER_ID } from './data/partnerCorporateMockData';
 import PartnerCorporateList from './pages/rescue-partner-admin/PartnerCorporateList';
 import { PartnerCorporateCreate, PartnerCorporateEdit, PartnerCorporateView } from './pages/rescue-partner-admin/PartnerCorporateForm';
 import { ShiftConfigProvider } from './context/ShiftConfigContext';
@@ -126,6 +127,8 @@ const App: React.FC = () => {
   const [isSidebarOpen, setSidebarOpen] = useState(true);
   const [lastDashboardStep, setLastDashboardStep] = useState<string | null>(null);
   const [role, setRole] = useState<'OSA' | 'ADMIN' | 'CSKH' | 'STATION' | 'DRIVER'>('CSKH');
+  /** Quyền STATION xem màn Doanh nghiệp như user của một đối tác, các quyền khác xem như admin VETC */
+  const corporatePartnerId = role === 'STATION' ? DEMO_LOGIN_PARTNER_ID : undefined;
 
   // Helper to map URL path to Step enum for Sidebar/Stepper compatibility
   const getStepFromPath = (path: string): Step => {
@@ -899,10 +902,10 @@ const App: React.FC = () => {
                 <Route path="/admin/rescue-stations/:id/edit" element={<RescueStationAdminEdit />} />
                 <Route path="/admin/rescue-stations/:id" element={<RescueStationAdminView />} />
                 <Route path="/admin/rescue-stations" element={<RescueStationAdminList />} />
-                <Route path="/admin/partner-corporates/new" element={<PartnerCorporateCreate />} />
-                <Route path="/admin/partner-corporates/:id/edit" element={<PartnerCorporateEdit />} />
-                <Route path="/admin/partner-corporates/:id" element={<PartnerCorporateView />} />
-                <Route path="/admin/partner-corporates" element={<PartnerCorporateList />} />
+                <Route path="/admin/partner-corporates/new" element={<PartnerCorporateCreate key={role} partnerId={corporatePartnerId} />} />
+                <Route path="/admin/partner-corporates/:id/edit" element={<PartnerCorporateEdit key={role} partnerId={corporatePartnerId} />} />
+                <Route path="/admin/partner-corporates/:id" element={<PartnerCorporateView key={role} partnerId={corporatePartnerId} />} />
+                <Route path="/admin/partner-corporates" element={<PartnerCorporateList key={role} partnerId={corporatePartnerId} />} />
                 <Route path="/admin/rescue-services/new" element={<RescueServiceCreate />} />
                 <Route path="/admin/rescue-services/:id/edit" element={<RescueServiceEdit />} />
                 <Route path="/admin/rescue-services/:id" element={<RescueServiceView />} />
